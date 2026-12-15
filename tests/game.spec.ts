@@ -111,6 +111,7 @@ test('standalone build renders real assets and starts a match with network disab
     await click(page, 'solo')
     await checkArt('.portrait')
     await checkArt('.portrait.bunny')
+    await checkArt('.portrait.leprechaun')
     await click(page, 'frost')
     await click(page, 'rival-bunny')
     await click(page, 'dungeon')
@@ -246,7 +247,7 @@ test('inspect and rotate the in-game models, swap opponents and change the arena
   await click(page, 'rival-frost')
   await click(page, 'frost')
   await expect(page.locator('[data-action=rival-bunny]')).toHaveAttribute('aria-pressed', 'true')
-  for (const id of ['santa', 'krampus', 'bunny', 'frost']) {
+  for (const id of Object.keys(FIGHTERS)) {
     await click(page, 'model-' + id)
     await expect(page.locator('.showcase.' + id + ' #inspect canvas')).toBeVisible()
     await click(page, 'turnLeft')
@@ -267,4 +268,28 @@ test('inspect and rotate the in-game models, swap opponents and change the arena
   await expect(page.locator('#scene canvas')).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(page.locator('.pause .tag')).toContainText('Santa’s Workshop')
+})
+
+test('Horseman and Leprechaun can trade specials in Easter Wonderland', async ({ page }) => {
+  await click(page, 'local')
+  await expect(page.locator('.card')).toHaveCount(6)
+  await expect(page.locator('.venue')).toHaveCount(4)
+  await click(page, 'horseman')
+  await click(page, 'rival-leprechaun')
+  await click(page, 'wonderland')
+  await fight(page)
+  await expect(page.locator('.status.p1 .id')).toContainText('Headless Horseman')
+  await expect(page.locator('.status.p2 .id')).toContainText('Leprechaun')
+  await page.keyboard.press('Numpad5')
+  await expect(page.locator('.status.p1 .damage span')).toHaveText(
+    String(3 * FIGHTERS.leprechaun.moves.special.damage),
+  )
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.pause .tag')).toContainText('Easter Wonderland')
+  await click(page, 'restart')
+  await expect(page.locator('.call')).toHaveText('Fight!')
+  await page.keyboard.press('KeyE')
+  await expect(page.locator('.status.p2 .damage span')).toHaveText(
+    String(FIGHTERS.horseman.moves.special.damage),
+  )
 })

@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test, type TestContext } from 'node:test'
 import { Room } from '../src/online/room'
+import type { Match } from '../src/sim/match'
 
 class Wire extends EventTarget {
   bufferedAmount = 0
@@ -20,11 +21,15 @@ class Wire extends EventTarget {
 function pair(t: TestContext) {
   const wires = [new Wire(), new Wire()]
   const errors: string[] = []
+  const prepared: Match[] = []
   const promises: Array<() => void> = []
   const [host, guest] = ([0, 1] as const).map(
     (seat) =>
       new Room(seat, wires[seat] as unknown as RTCDataChannel, {
-        prepare: () => new Promise<void>((resolve) => (promises[seat] = resolve)),
+        prepare: (match) => {
+          prepared[seat] = match
+          return new Promise<void>((resolve) => (promises[seat] = resolve))
+        },
         change: () => {},
         latency: () => {},
         close: (reason) => errors.push(reason),
@@ -47,7 +52,52 @@ function pair(t: TestContext) {
   flush()
   assert.equal(host.phase, 'lobby')
   assert.equal(guest.phase, 'lobby')
-  return { host, guest, errors, flush, wires, promises }
+  return { host, guest, errors, flush, wires, promises, prepared }
+}
+
+test('v0.6 rejects a seasons-4 peer during the initial handshake', (t) => {
+  const wire = new Wire()
+  const errors: string[] = []
+  const room = new Room(0, wire as unknown as RTCDataChannel, {
+    change: () => assert.fail('entered lobby with an incompatible peer'),
+    prepare: async () => assert.fail('loaded an incompatible match'),
+    latency: () => {},
+    close: (reason) => errors.push(reason),
+  })
+  t.after(() => room.close())
+  assert.deepEqual(JSON.parse(wire.outgoing[0]), ['hello', 'seasons-6', 0])
+  wire.receive(JSON.stringify(['hello', 'seasons-4', 1]))
+  assert.equal(wire.readyState, 'closed')
+  assert.equal(errors.length, 1)
+  assert.match(errors[0], /different game versions/i)
+})
+
+for (const arena of ['kingdom', 'wonderland'] as const) {
+  test(`both peers load Horseman and Leprechaun in ${arena}`, async (t) => {
+    const { host, guest, flush, prepared, promises, errors } = pair(t)
+    host.pick('horseman')
+    guest.pick('leprechaun')
+    host.options(arena, 2)
+    flush()
+    host.toggleReady()
+    guest.toggleReady()
+    flush()
+    assert.equal(prepared.length, 2)
+    for (const match of prepared) {
+      assert.equal(match.stage, arena)
+      assert.deepEqual(
+        match.fighters.map((f) => f.id),
+        ['horseman', 'leprechaun'],
+      )
+    }
+    assert.equal(prepared[0].checksum(), prepared[1].checksum())
+    promises.forEach((done) => done())
+    await Promise.resolve()
+    flush()
+    assert.equal(host.phase, 'battle')
+    assert.equal(guest.phase, 'battle')
+    assert.deepEqual(errors, [])
+  })
 }
 
 test('new rules invalidate old ready requests, both devices load before combat', async (t) => {

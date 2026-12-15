@@ -1,3 +1,4 @@
+import { isFighter, isArena } from '../sim/rules'
 import { Match } from '../sim/match'
 import type { FighterId, StageId, Input } from '../types'
 import { Rollback } from './rollback'
@@ -11,12 +12,9 @@ type Hooks = {
   close: (message: string) => void
 }
 
-const protocol = 'seasons-4'
+const protocol = 'seasons-6'
 const incompatible = 'Different game versions. Both players should refresh and try a new room.'
 const dropped = 'Connection lost. Create a new room to play again.'
-const isFighter = (id: unknown): id is FighterId =>
-  id === 'santa' || id === 'krampus' || id === 'bunny' || id === 'frost'
-const isArena = (id: unknown): id is StageId => id === 'workshop' || id === 'dungeon'
 const whole = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0
 
 /** The host sequences lobby decisions. Once the match starts, each browser

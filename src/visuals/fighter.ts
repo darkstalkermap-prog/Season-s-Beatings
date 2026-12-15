@@ -1,6 +1,9 @@
+import { leprechaunCoat, leprechaunHead, leprechaunArm, leprechaunLeg, luckyCoin } from './leprechaun'
+import { lantern, cuirass, riderArm, riderLeg, mantle, specter, glow } from './horseman'
+import { santaHead, krampusHead } from './legends'
 import { fighterMaterial } from './fighterMaterial'
 import * as THREE from 'three'
-import { FIGHTERS, VOLLEY, isAttack } from '../sim/rules'
+import { BARRAGE, FIGHTERS, VOLLEY, isAttack } from '../sim/rules'
 import type { Fighter, FighterId } from '../types'
 import { Sculpt } from './sculpt'
 import { rabbitEar, rabbitHead, winterHead } from './portraits'
@@ -14,285 +17,132 @@ const gold = 0xffb92e,
 const red = 0xed1031,
   wine = 0x9b1230,
   white = 0xfff9e9,
-  shade = 0xc6d4ec,
   leather = 0x24172c
-const fir = 0x00704a,
-  fur = 0x7946bd,
-  mane = 0x482065,
-  dark = 0x211637
-const flame = 0xff4800,
-  coal = 0x170e25,
-  ivory = 0xffdd9c
+const fur = 0x633078,
+  mane = 0x36174f,
+  dark = 0x201329
+const ivory = 0xffdd9c
 const sides = [-1, 1] as const
 const { PI, sin, cos, max } = Math
 
-function santaHead() {
-  const m = new Sculpt()
-  m.ball(shade, [0, -0.03, -0.09], [0.42, 0.42, 0.35])
-  m.ball(0xffa374, [0, 0, 0], [0.396, 0.366, 0.358])
-  m.ball(shade, [0, -0.24, 0.14], [0.421, 0.385, 0.31], 0, 16)
-  for (const s of sides) {
-    // Cheek, sideburn, fierce eyes and swept-back brows.
-    m.ball(0xee6356, [s * 0.212, -0.052, 0.25], [0.126, 0.084, 0.085], s * 0.2)
-    m.ball(0xff9569, [s * 0.366, 0.001, -0.01], [0.063, 0.085, 0.073])
-    m.tuft(white, [
-      [s * 0.33, 0.2, 0.085, 0.086],
-      [s * 0.322, -0.05, 0.146, 0.069],
-      [s * 0.426, -0.185, 0.11, 0.071],
-      [s * 0.501, -0.15, 0.061, 0],
-    ])
-    m.ball(leather, [s * 0.145, 0.054, 0.31], [0.127, 0.099, 0.053], s * 0.23)
-    m.ball(white, [s * 0.145, 0.047, 0.327], [0.116, 0.068, 0.058], s * 0.23)
-    m.ball(0x066481, [s * 0.125, 0.044, 0.354], [0.06, 0.069, 0.043])
-    m.ball(coal, [s * 0.12, 0.043, 0.368], [0.042, 0.054, 0.035])
-    m.ball(white, [s * 0.12 - 0.012, 0.074, 0.399], [0.018, 0.018, 0.012], 0, 8)
-    m.tuft(white, [
-      [s * 0.012, 0.03, 0.356, 0.025],
-      [s * 0.095, 0.099, 0.388, 0.067],
-      [s * 0.247, 0.178, 0.32, 0.064],
-      [s * 0.401, 0.206, 0.182, 0.002],
-    ])
-    // Overlapping locks form the beard's scalloped edge.
-    for (let i = 0; i < 3; i++) {
-      const x = s * (0.106 + i * 0.098),
-        z = 0.34 - i * 0.07
-      m.tuft(i === 1 ? 0xeaf1ff : white, [
-        [x, -0.192, z, 0.102],
-        [x * 1.13, -0.35 + i * 0.049, z + 0.073, 0.133],
-        [x * 1.18, -0.495 + i * 0.08, z + 0.056, 0.085],
-        [x * 1.46, -0.584 + i * 0.11, z - 0.017, 0],
-      ])
-    }
-  }
-  m.tuft(white, [
-    [0, -0.32, 0.366, 0.132],
-    [0, -0.555, 0.386, 0.129],
-    [-0.086, -0.677, 0.422, 0.062],
-    [-0.133, -0.71, 0.503, 0],
+/** Convex, rolled shoulder plates. The snowflakes follow the curve of the
+ * brass, so the engraving stays put through the entire shoulder rotation. */
+function epaulet(m: Sculpt) {
+  m.profile(0x824329, [
+    [-0.405, 0.129, 0.13, 0.55],
+    [-0.277, 0.239, 0.24],
+    [-0.146, 0.266, 0.27],
+    [0.04, 0.275, 0.275],
+    [0.171, 0.263, 0.263],
+    [0.223, 0.234, 0.237, 0.71],
   ])
-  // An upturned, confident grin under his moustache.
-  m.tuft(
-    0x612337,
-    [
-      [-0.227, -0.142, 0.391, 0.01],
-      [-0.139, -0.2, 0.443, 0.068],
-      [0.017, -0.226, 0.468, 0.084],
-      [0.151, -0.198, 0.43, 0.058],
-      [0.209, -0.146, 0.408, 0.004],
-    ],
-    20,
-    10,
-  )
-  m.tuft(
-    white,
-    [
-      [-0.204, -0.146, 0.435, 0.002],
-      [-0.13, -0.193, 0.486, 0.05],
-      [0.018, -0.216, 0.503, 0.064],
-      [0.126, -0.203, 0.466, 0.041],
-      [0.186, -0.158, 0.437, 0.002],
-    ],
-    20,
-    12,
-  )
-  for (const side of sides) {
-    for (let i = 0; i < 4; i++) {
-      const x = side * (0.152 + 0.051 * i)
-      m.tuft(i % 2 ? white : shade, [
-        [x, -0.194, 0.372, 0.061],
-        [x * 1.17, -0.36, 0.343, 0.068],
-        [x * 1.25, -0.578 + i * 0.057, 0.311 - i * 0.038, 0.052],
-        [x * 1.59, -0.667 + i * 0.071, 0.343 - i * 0.075, 0],
-      ])
-      m.tuft(i % 2 ? white : shade, [
-        [side * 0.316, 0.134 - 0.04 * i, 0.045, 0.071],
-        [side * 0.401, -0.022 - i * 0.042, -0.053, 0.084],
-        [side * 0.412, -0.033 - i * 0.05, -0.24, 0.069],
-        [side * 0.374, -0.017 - i * 0.062, -0.478, 0],
-      ])
+  m.profile(gold, [
+    [-0.365, 0.185, 0.186, 0.73],
+    [-0.306, 0.241, 0.241],
+    [-0.26, 0.251, 0.25],
+    [-0.231, 0.247, 0.249, 0.78],
+  ])
+  m.profile(gold, [
+    [0.122, 0.267, 0.267, 0.62],
+    [0.149, 0.282, 0.282],
+    [0.2, 0.279, 0.279],
+    [0.241, 0.24, 0.24, 0.73],
+  ])
+  for (let i = 0; i < 5; i++) {
+    const a = i * PI * 0.4 - 0.153
+    const point = (x: number, y: number, r: number): [number, number, number, number] => {
+      const width = 0.277 - 0.012 * y * y
+      return [width * cos(a + 0.326 * x), -0.038 + 0.166 * y, width * sin(a + 0.326 * x), r]
     }
+    for (let j = 0; j < 6; j++) {
+      const angle = (j * PI) / 3
+      const x = sin(angle),
+        y = cos(angle)
+      m.tuft(gold, [point(0, 0, 0.01), point(x * 0.61, y * 0.61, 0.008), point(x, y, 0.004)], 4, 5)
+      m.tuft(
+        glint,
+        [
+          point(0.72 * x - 0.23 * y, 0.72 * y + 0.23 * x, 0.002),
+          point(0.5 * x, 0.5 * y, 0.009),
+          point(0.72 * x + 0.23 * y, 0.72 * y - 0.23 * x, 0.002),
+        ],
+        4,
+        4,
+      )
+    }
+    const [x, y, z] = point(0, 0, 0)
+    m.ball(glint, [x, y, z], [0.018, 0.036, 0.018], 0, 8)
+    m.tuft(gold, [point(1.5, -0.8, 0.009), point(1.608, -0.16, 0.011), point(1.6, 0.71, 0.009)], 5, 6)
   }
-  for (const s of sides) {
-    m.tuft(0xfff4d6, [
-      [s * 0.024, -0.095, 0.395, 0.065],
-      [s * 0.153, -0.111, 0.446, 0.093],
-      [s * 0.368, -0.119, 0.377, 0.075],
-      [s * 0.501, -0.088, 0.291, 0.048],
-      [s * 0.599, -0.01, 0.22, 0],
-    ])
-  }
-  m.ball(0xfb6159, [0, -0.027, 0.442], [0.128, 0.094, 0.104])
-  m.ball(0xffba8a, [-0.031, -0.003, 0.535], [0.041, 0.026, 0.009], 0, 8)
-  // Floppy velvet cap with a doubled-over tip and a fur pompon.
-  m.tuft(
-    red,
-    [
-      [0, 0.201, -0.025, 0.394],
-      [0, 0.367, -0.016, 0.337],
-      [-0.092, 0.485, -0.057, 0.221],
-      [-0.341, 0.53, -0.088, 0.126],
-      [-0.518, 0.492, -0.127, 0.079],
-      [-0.63, 0.337, -0.154, 0.031],
-    ],
-    22,
-    16,
-  )
-  m.ball(white, [-0.636, 0.29, -0.154], [0.129, 0.127, 0.126])
-  m.ring(white, [0, 0.246, 0], 0.34, 0.076, [1, 0.96, 1], [PI / 2, 0, 0])
-  for (let i = 0; i < 16; i++) {
-    const a = (i * PI) / 8
-    m.ball(white, [0.343 * sin(a), 0.249 + 0.019 * sin(a), 0.33 * cos(a)], [0.112, 0.105, 0.1], 0, 10)
-  }
-  for (let i = 0; i < 24; i++) {
-    const a = (i * PI) / 12
-    m.tuft(
-      white,
-      [
-        [0.387 * sin(a), 0.248, 0.384 * cos(a), 0.043],
-        [0.407 * sin(a + 0.02), 0.292, 0.395 * cos(a + 0.02), 0.046],
-        [0.424 * sin(a + 0.077), 0.369, 0.417 * cos(a + 0.077), 0],
-      ],
-      5,
-      6,
-    )
-  }
-  // Holly sprig on the nearer temple.
-  m.ball(fir, [-0.323, 0.359, 0.258], [0.052, 0.126, 0.036], 0.38)
-  m.ball(fir, [-0.385, 0.313, 0.227], [0.046, 0.113, 0.045], 1.39)
-  for (const s of sides)
-    m.ball(red, [-0.31 + 0.038 * s, 0.274, 0.312 - 0.017 * s], [0.043, 0.045, 0.046], 0, 8)
-  m.ball(gold, [-0.319, 0.319, 0.33], [0.036, 0.035, 0.036], 0, 8)
-  return m
 }
 
-function krampusHead() {
-  const m = new Sculpt()
-  m.ball(mane, [0, -0.017, -0.116], [0.488, 0.459, 0.433])
-  m.ball(fur, [0, 0, 0], [0.381, 0.362, 0.357])
-  m.ball(0xb65a9d, [0, -0.115, 0.19], [0.297, 0.228, 0.251])
-  m.tuft(dark, [
-    [0, -0.268, 0.248, 0.18],
-    [0, -0.415, 0.31, 0.113],
-    [0, -0.51, 0.363, 0.039],
-    [0, -0.55, 0.425, 0],
-  ])
-  // A crescent grin, broken up by individually sculpted fangs.
-  m.ball(coal, [0, -0.201, 0.334], [0.326, 0.166, 0.161])
-  m.ball(0xd1224a, [0, -0.299, 0.429], [0.173, 0.034, 0.049], 0.156)
+function holly(m: Sculpt) {
+  // Two crimped gilt holly leaves set under a cluster of ruby buttons.
   for (const s of sides) {
-    for (const i of [0, 1, 2]) {
-      const x = 0.043 + 0.068 * i,
-        z = 0.486 - i * i * 0.008
-      m.tuft(ivory, [
-        [s * x, -0.095, z - 0.024, 0.039],
-        [s * x, -0.131, z, 0.03],
-        [s * (x - 0.016), -0.18 - i * 0.009, z + 0.008, 0],
-      ])
-    }
-    m.tuft(ivory, [
-      [s * 0.176, -0.293, 0.354, 0.057],
-      [s * 0.235, -0.216, 0.436, 0.048],
-      [s * 0.27, -0.089, 0.479, 0],
-    ])
-    for (let i = 0; i < 3; i++) {
-      const x = s * (0.053 + 0.06 * i)
-      m.tuft(white, [
-        [x, -0.302, 0.425, 0.036],
-        [x, -0.274, 0.454, 0.03],
-        [x, -0.244 + i * 0.007, 0.482, 0],
-      ])
-    }
-    m.tuft(fur, [
-      [s * 0.31, 0.025, -0.05, 0.135],
-      [s * 0.512, 0.102, -0.067, 0.093],
-      [s * 0.872, 0.211, -0.302, 0],
-    ])
-    m.tuft(0xec5272, [
-      [s * 0.365, 0.018, 0.022, 0.055],
-      [s * 0.502, 0.087, 0.02, 0.042],
-      [s * 0.796, 0.181, -0.194, 0],
-    ])
-    m.ring(gold, [s * 0.534, -0.013, -0.005], 0.072, 0.017, [0.89, 1.14, 1], [0, s * 0.35, 0])
-    for (let i = 0; i < 3; i++) {
-      m.tuft(i === 1 ? fur : mane, [
-        [s * 0.311, -0.025 - i * 0.094, 0.111 - i * 0.094, 0.137],
-        [s * 0.415, -0.116 - i * 0.104, 0.131 - i * 0.117, 0.106],
-        [s * (0.584 - i * 0.04), -0.149 - i * 0.141, 0.028 - i * 0.117, 0],
-      ])
-    }
-    m.ball(coal, [s * 0.156, 0.054, 0.313], [0.18, 0.109, 0.071], s * 0.381)
-    m.ball(flame, [s * 0.153, 0.043, 0.345], [0.142, 0.078, 0.058], s * 0.381)
-    m.ball(0xffc000, [s * 0.15, 0.036, 0.36], [0.125, 0.055, 0.06], s * 0.381)
-    m.ball(glint, [s * 0.134, 0.033, 0.381], [0.088, 0.036, 0.05], s * 0.381)
-    m.tuft(0x401151, [
-      [s * 0.003, 0.056, 0.35, 0.031],
-      [s * 0.114, 0.097, 0.37, 0.062],
-      [s * 0.28, 0.19, 0.276, 0.079],
-      [s * 0.414, 0.23, 0.12, 0.005],
-    ])
-    m.tuft(flame, [
-      [s * 0.152, -0.066, 0.373, 0.014],
-      [s * 0.25, -0.04, 0.347, 0.02],
-      [s * 0.351, 0.004, 0.18, 0.001],
-    ])
-    // Swept mane and beard frame the grin.
-    for (let i = 0; i < 5; i++) {
-      const z = -0.181 - 0.054 * i
-      const y = 0.22 - i * 0.121
-      m.tuft(i % 2 ? mane : fur, [
-        [s * 0.284, y, z, 0.131],
-        [s * 0.402, y - 0.074, z - 0.074, 0.126],
-        [s * 0.462, y - 0.086, z - 0.271, 0.08],
-        [s * 0.554, y - 0.008, z - 0.463, 0],
-      ])
-    }
-    m.tuft(0xb974d2, [
-      [s * 0.171, -0.277, 0.206, 0.065],
-      [s * 0.149, -0.381, 0.247, 0.083],
-      [s * 0.179, -0.457, 0.381, 0],
-    ])
-    // Curving ram horns with ridged brass inlay and hot tips.
-    const horn = (t: number) => {
-      if (t > 0.9) return gold
-      if (t > 0.76) return flame
-      if (t < 0.14) return t < 0.061 ? brass : gold
-      return (t * 8) % 1 < 0.35 ? 0xf19537 : 0x621934
-    }
-    m.tuft(
-      horn,
-      [
-        [s * 0.193, 0.232, -0.042, 0.162],
-        [s * 0.386, 0.352, -0.087, 0.168],
-        [s * 0.584, 0.535, -0.24, 0.135],
-        [s * 0.594, 0.649, -0.556, 0.084],
-        [s * 0.604, 0.587, -0.866, 0.041],
-        [s * 0.614, 0.383, -1.043, 0],
-      ],
-      38,
-      12,
-    )
-  }
-  m.ball(0xc54e91, [0, -0.047, 0.384], [0.184, 0.084, 0.115])
-  m.ball(coal, [0, -0.044, 0.455], [0.112, 0.067, 0.08])
-  m.ball(0xd14e8a, [-0.022, -0.019, 0.525], [0.046, 0.018, 0.012], 0, 8)
-  m.ring(gold, [0, -0.126, 0.512], 0.067, 0.02)
-  for (let i = -3; i <= 3; i++) {
-    m.tuft(i % 2 ? mane : fur, [
-      [i * 0.058, 0.182, 0.215, 0.066],
-      [i * 0.084, 0.387, 0.096, 0.081],
-      [i * 0.122, 0.492, -0.176, 0.055],
-      [i * 0.158, 0.592, -0.435, 0],
-    ])
+    m.patch(14, 4, (i, j) => {
+      const t = s > 0 ? i / 14 : 1 - i / 14,
+        v = j / 2 - 1
+      const r = sin(t * PI) ** 0.56 * (0.041 + 0.014 * cos(PI * i))
+      return [
+        s * (0.022 + 0.169 * t - v * r * 0.43),
+        0.325 + 0.068 * t + v * r,
+        0.437 - 0.029 * t + 0.024 * sin(PI * t) * (1 - v * v),
+        j === 2 ? glint : gold,
+      ]
+    })
   }
   for (const i of [-1, 0, 1]) {
-    m.tuft(i ? fur : 0xbd60d2, [
-      [i * 0.108, 0.231, 0.084, 0.143],
-      [i * 0.127, 0.386, -0.057, 0.131],
-      [i * 0.158, 0.45, -0.327, 0.084],
-      [i * 0.187, 0.439, -0.554, 0],
-    ])
+    m.ball(0xa50728, [0.038 * i, 0.347 - 0.029 * i * i, 0.45], [0.028, 0.028, 0.029], 0, 9)
+    m.ball(red, [0.038 * i, 0.356 - 0.029 * i * i, 0.46], [0.022, 0.02, 0.025], 0, 8)
   }
-  return m
+}
+
+/** Curb chain, ornamental sleigh bells, dark sound slots and rolled seams. */
+function bells(m: Sculpt) {
+  for (const s of sides) {
+    const along = (t: number) =>
+      new THREE.Vector3(
+        s * (0.133 + 0.456 * sin(t * 1.46)),
+        0.441 + 0.327 * sin(1.998 * t),
+        0.537 - 0.785 * t ** 1.795,
+      )
+    for (let i = 0; i <= 11; i++) {
+      const t = i / 11
+      const u = along(t + 0.001)
+        .sub(along(max(0, t - 0.001)))
+        .normalize()
+      const v = new THREE.Vector3(0, 1, 0)
+        .projectOnPlane(u)
+        .normalize()
+        .applyAxisAngle(u, i % 2 ? 0.61 : -0.96)
+      const w = new THREE.Vector3().crossVectors(u, v)
+      const angle = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, w))
+      m.ring(
+        i % 2 ? gold : 0xe9982f,
+        along(t).toArray(),
+        0.045,
+        0.015,
+        [1.53, 0.915, 1],
+        [angle.x, angle.y, angle.z],
+      )
+    }
+    const x = s * 0.138
+    m.ball(0xd58721, [x, 0.364, 0.546], [0.126, 0.127, 0.125], 0, 14)
+    m.ring(gold, [x, 0.386, 0.546], 0.124, 0.016, [1, 1, 1], [PI / 2 + 0.14, 0.156 * s, 0])
+    m.ring(glint, [x, 0.401, 0.54], 0.12, 0.007, [1, 1, 1], [PI / 2 + 0.14, 0.156 * s, 0])
+    m.ball(0x301321, [x, 0.342, 0.668], [0.023, 0.024, 0.009], 0, 10)
+    m.tuft(
+      0x330f19,
+      [
+        [x, 0.345, 0.667, 0.007],
+        [x, 0.309, 0.658, 0.007],
+        [x, 0.264, 0.621, 0.006],
+        [x, 0.237, 0.552, 0.007],
+      ],
+      8,
+      5,
+    )
+  }
 }
 
 function torso(santa: boolean) {
@@ -341,6 +191,23 @@ function torso(santa: boolean) {
       )
     }
     m.band(white, [0, 0.315, 0.386], [0.065, 0.521, 0.029])
+    // The folded collar continues across the back beneath the nape.
+    for (let i = -4; i <= 4; i++) {
+      const x = 0.076 * i,
+        z = -0.372 + 0.006 * i * i
+      m.tuft(
+        white,
+        [
+          [x, 0.577, z + 0.052, 0.051],
+          [x, 0.534, z - 0.01, 0.073],
+          [x + 0.018, 0.469, z - 0.018, 0.048],
+          [x + 0.042, 0.412 + 0.01 * Math.abs(i), z - 0.01, 0],
+        ],
+        7,
+        6,
+      )
+    }
+    holly(m)
     // Braided coat piping and snow-white lapels over the shoulders.
     for (const s of sides) {
       m.tuft(gold, [
@@ -357,17 +224,35 @@ function torso(santa: boolean) {
         [s * 0.45, 0.667, 0.039, 0.096],
         [s * 0.337, 0.644, -0.248, 0.086],
         [s * 0.124, 0.567, -0.358, 0.065],
+        [0, 0.544, -0.395, 0.068],
       ])
+      for (let i = 0; i < 5; i++) {
+        const x = 0.101 + i * 0.075,
+          y = 0.42 + i * 0.045,
+          z = 0.371 - 0.018 * i
+        m.tuft(
+          white,
+          [
+            [s * x, y, z - 0.056, 0.037],
+            [s * (x + 0.054), y + 0.058, z - 0.019, 0.052],
+            [s * (x + 0.112), y + 0.102, z - 0.044, 0.032],
+            [s * (x + 0.176), y + 0.113, z - 0.102, 0],
+          ],
+          7,
+          6,
+        )
+      }
     }
   } else {
     m.ball(mane, [0, 0.513, 0.003], [0.59, 0.326, 0.382])
     for (let i = 0; i < 18; i++) {
       const a = (i * PI) / 9
-      m.tuft(i % 2 ? mane : fur, [
+      m.tuft(i % 2 ? mane : dark, [
         [0.351 * sin(a), 0.614, 0.208 * cos(a), 0.127],
-        [0.511 * sin(a), 0.714, 0.333 * cos(a), 0.121],
-        [0.631 * sin(a), 0.741, 0.431 * cos(a), 0.074],
-        [0.767 * sin(a), 0.849, 0.471 * cos(a), 0],
+        [0.486 * sin(a), 0.682, 0.319 * cos(a), 0.14],
+        [0.585 * sin(a), 0.641, 0.38 * cos(a) - 0.092, 0.093],
+        [0.702 * sin(a), 0.584 + 0.058 * cos(5 * a), 0.389 * cos(a) - 0.194, 0.047],
+        [0.765 * sin(a), 0.636 + 0.064 * cos(4 * a), 0.411 * cos(a) - 0.289, 0],
       ])
       m.tuft(i % 2 ? dark : mane, [
         [0.377 * sin(a), 0.101, 0.304 * cos(a), 0.094],
@@ -377,7 +262,7 @@ function torso(santa: boolean) {
     }
     for (const s of sides) {
       for (const i of [0, 1]) {
-        m.tuft(i ? fur : mane, [
+        m.tuft(i ? mane : dark, [
           [s * 0.372, 0.569, 0.041 - i * 0.153, 0.167],
           [s * 0.561, 0.582 - i * 0.094, 0.064 - i * 0.17, 0.134],
           [s * 0.79, 0.694 - i * 0.111, 0.04 - i * 0.198, 0],
@@ -399,28 +284,14 @@ function torso(santa: boolean) {
         [0.46, 0.392 + i * 0.03, 0.116, 0.031],
       ])
     }
-    // A broken chain and great brass bell hang from the ruff.
-    for (let i = -5; i <= 5; i++) {
-      m.ring(
-        i % 2 ? gold : brass,
-        [i * 0.087, 0.324 + i * i * 0.011, 0.408 - i * i * 0.0063],
-        0.059,
-        0.019,
-        [1.22, 1, 1],
-        [i % 2 ? 0.318 : 0.986, 0, 0.205 * i],
-      )
-    }
-    m.ball(brass, [0, 0.274, 0.48], [0.138, 0.138, 0.134])
-    m.band(gold, [0, 0.214, 0.48], [0.165, 0.15, 0.16], 0.876)
-    m.ring(glint, [0, 0.151, 0.48], 0.15, 0.021, [1, 1, 1], [PI / 2, 0, 0])
-    m.ball(iron, [0, 0.13, 0.48], [0.067, 0.071, 0.064])
+    bells(m)
   }
   m.band(leather, [0, 0.147, 0], [0.495, 0.163, 0.413], 1.024)
   for (const s of sides) {
     m.band(santa ? gold : steel, [0, 0.145 + s * 0.078, 0], [0.505, 0.014, 0.42])
     for (let i = 0; i < 3; i++) {
       const a = s * (0.588 + i * 0.531)
-      m.ball(santa ? gold : steel, [0.503 * sin(a), 0.15, 0.424 * cos(a)], [0.033, 0.034, 0.03], 0, 8)
+      m.ball(santa ? gold : steel, [0.494 * sin(a), 0.15, 0.414 * cos(a)], [0.033, 0.034, 0.03], 0, 8)
     }
   }
   if (santa) {
@@ -458,6 +329,7 @@ function arms(santa: boolean, side: number) {
   lower.band(santa ? white : iron, [0, 0.67, 0], [0.21, 0.412, 0.204], 1.043)
   for (const s of sides) lower.band(santa ? gold : brass, [0, 0.67 + s * 0.205, 0], [0.228, 0.095, 0.22])
   if (santa) {
+    epaulet(upper)
     upper.band(wine, [0, 0.416, 0], [0.216, 0.174, 0.236])
     for (const s of sides) upper.band(gold, [0, 0.416 + s * 0.084, 0], [0.222, 0.05, 0.239])
     for (let i = 0; i < 10; i++) {
@@ -474,6 +346,23 @@ function arms(santa: boolean, side: number) {
         5,
         6,
       )
+    }
+    lower.band(0x914426, [0, 0.726, 0], [0.223, 0.248, 0.219])
+    for (let i = 0; i < 8; i++) {
+      const a = (i * PI) / 4
+      lower.tuft(
+        gold,
+        [
+          [0.224 * cos(a - 0.21), 0.77, 0.22 * sin(a - 0.21), 0.009],
+          [0.226 * cos(a - 0.139), 0.712, 0.224 * sin(a - 0.139), 0.014],
+          [0.226 * cos(a), 0.672, 0.224 * sin(a), 0.012],
+          [0.226 * cos(a + 0.139), 0.712, 0.224 * sin(a + 0.139), 0.014],
+          [0.224 * cos(a + 0.21), 0.77, 0.22 * sin(a + 0.21), 0.009],
+        ],
+        8,
+        6,
+      )
+      lower.gem(glint, [0.225 * cos(a), 0.758, 0.225 * sin(a)], [0.02, 0.04, 0.02])
     }
     fist.ball(leather, [0, 0, 0], [0.202, 0.188, 0.185])
     fist.ball(0x850f2b, [0, -0.019, 0.041], [0.228, 0.171, 0.178])
@@ -495,12 +384,29 @@ function arms(santa: boolean, side: number) {
       [-0.04, -0.05, 0.18, 0.029],
     ])
   } else {
-    for (const s of sides) {
-      upper.tuft(fur, [
-        [0, 0.2, 0.08, 0.128],
-        [s * 0.165, 0.212, 0.122, 0.097],
-        [s * 0.333, 0.096, 0.125, 0],
-      ])
+    for (let i = 0; i < 10; i++) {
+      const a = (i * PI) / 5,
+        x = cos(a),
+        z = sin(a)
+      upper.tuft(
+        i % 3 ? mane : dark,
+        [
+          [x * 0.109, -0.291, z * 0.106, 0.001],
+          [x * 0.165, -0.231, z * 0.159, 0.055],
+          [x * 0.224, -0.163, z * 0.199, 0.092],
+          [x * 0.275, 0.017, z * 0.212, 0.086],
+          [x * 0.288, 0.176, z * 0.263, 0.055],
+          [x * 0.345, 0.246 + 0.118 * cos(a * 3), z * 0.334, 0],
+        ],
+        9,
+        6,
+      )
+    }
+    upper.band(wine, [0, 0.42, 0], [0.23, 0.214, 0.235])
+    for (const s of sides) upper.band(gold, [0, 0.424 + 0.115 * s, 0], [0.236, 0.022, 0.241])
+    for (let i = 0; i < 10; i++) {
+      const a = (i * PI) / 5
+      upper.gem(gold, [0.233 * cos(a), 0.424, 0.24 * sin(a)], [0.03, 0.061, 0.03])
     }
     for (let i = 0; i < 8; i++) {
       const a = (i * PI) / 4
@@ -635,6 +541,76 @@ function stretch(mesh: THREE.Mesh, start: THREE.Vector3, end: THREE.Vector3, del
   mesh.quaternion.setFromUnitVectors(up, delta.normalize())
 }
 
+// Model-space joint anchors and idle/run cadence. These affect the pose only.
+const rigs = {
+  santa: {
+    head: santaHead,
+    chest: () => torso(true),
+    arm: (side: number) => arms(true, -side),
+    leg: () => legs(true),
+    hips: 0.922,
+    neck: 1.148,
+    lean: -0.104,
+    breathe: 4.8,
+    stride: 14,
+  },
+  krampus: {
+    head: krampusHead,
+    chest: () => torso(false),
+    arm: (side: number) => arms(false, -side),
+    leg: () => legs(false),
+    hips: 0.922,
+    neck: 1.051,
+    lean: -0.194,
+    breathe: 6.2,
+    stride: 17,
+  },
+  bunny: {
+    head: rabbitHead,
+    chest: () => tailoredCoat(true),
+    arm: (side: number) => duelistArm(true, side === -1),
+    leg: () => duelistLeg(true),
+    hips: 0.859,
+    neck: 1.022,
+    lean: -0.138,
+    breathe: 9.8,
+    stride: 20,
+  },
+  frost: {
+    head: winterHead,
+    chest: () => tailoredCoat(false),
+    arm: (side: number) => duelistArm(false, side === -1),
+    leg: () => duelistLeg(false),
+    hips: 1.031,
+    neck: 1.226,
+    lean: -0.04,
+    breathe: 4.1,
+    stride: 16,
+  },
+  horseman: {
+    head: lantern,
+    chest: cuirass,
+    arm: (side: number) => riderArm(side === -1),
+    leg: riderLeg,
+    hips: 1,
+    neck: 1.29,
+    lean: -0.052,
+    breathe: 4,
+    stride: 16,
+  },
+  leprechaun: {
+    head: leprechaunHead,
+    chest: leprechaunCoat,
+    arm: (side: number) => leprechaunArm(side === -1),
+    leg: leprechaunLeg,
+    hips: 0.8,
+    neck: 1.005,
+    lean: -0.12,
+    breathe: 8.6,
+    stride: 23,
+  },
+}
+
 /** A joint rig with world-space hands and planted feet. Combat is authoritative:
  * animation samples the current simulation frame, never advancing the move timer. */
 export function createFighter(id: FighterId) {
@@ -642,16 +618,18 @@ export function createFighter(id: FighterId) {
     krampus = id === 'krampus',
     bunny = id === 'bunny',
     frost = id === 'frost'
-  const agile = bunny || frost
+  const horseman = id === 'horseman',
+    leprechaun = id === 'leprechaun'
+  const agile = bunny || frost || leprechaun
   const root = new THREE.Group()
   const body = new THREE.Group()
   const material = fighterMaterial()
   root.add(body)
-  const chest = (agile ? tailoredCoat(bunny) : torso(santa)).finish(body, material)
-  if (!agile) chest.scale.set(1.113, 1.18, 1.084)
+  const rig = rigs[id]
+  const chest = rig.chest().finish(body, material)
+  if (santa || krampus) chest.scale.set(1.113, 1.18, 1.084)
   else if (frost) chest.scale.set(1.056, 1.173, 1.044)
-  const sculptHead = { santa: santaHead, krampus: krampusHead, bunny: rabbitHead, frost: winterHead }
-  const head = sculptHead[id]().finish(body, material)
+  const head = rig.head().finish(body, material)
   const ears = bunny
     ? sides.map(() => {
         const ear = new THREE.Mesh(rabbitEar(), material)
@@ -659,9 +637,17 @@ export function createFighter(id: FighterId) {
         return ear
       })
     : []
-  const focus = agile ? (bunny ? castingEgg() : crystals()).finish(root, material) : null
+  const lanternLight = horseman ? new THREE.MeshBasicMaterial({ vertexColors: true }) : null
+  if (lanternLight) glow().finish(head, lanternLight)
+  const spectral = horseman ? specter().finish(root, material) : null
+  const focus = agile
+    ? (leprechaun ? luckyCoin() : bunny ? castingEgg() : crystals()).finish(root, material)
+    : null
   const cane = santa ? peppermint().finish(root, material) : null
-  const scarf = santa ? null : (krampus ? sash() : ribbon(bunny)).finish(body, material)
+  const scarf =
+    santa || leprechaun
+      ? null
+      : (horseman ? mantle() : krampus ? sash() : ribbon(bunny)).finish(body, material)
   let chain: THREE.InstancedMesh | undefined
   if (krampus) {
     chain = new THREE.InstancedMesh(chainLink().bake(), material, 9)
@@ -669,8 +655,8 @@ export function createFighter(id: FighterId) {
     root.add(chain)
   }
   const limbs = sides.map((side) => {
-    const { upper, lower, fist } = agile ? duelistArm(bunny, side === -1) : arms(santa, -side)
-    const { leg, foot, shin } = agile ? duelistLeg(bunny) : legs(santa)
+    const { upper, lower, fist } = rig.arm(side)
+    const { leg, foot, shin } = rig.leg()
     return {
       side,
       upper: upper.finish(root, material),
@@ -697,8 +683,8 @@ export function createFighter(id: FighterId) {
     const running = action === 'run'
     const guard = action === 'block' ? 1 : 0
     const inAir = !f.grounded && !victory
-    const bounce = sin(time * (bunny ? 9.8 : frost ? 4.1 : santa ? 4.8 : 6.2))
-    const stride = time * (bunny ? 20 : frost ? 16 : santa ? 14 : 17)
+    const bounce = sin(time * rig.breathe)
+    const stride = time * rig.stride
     const swing = running ? sin(stride) : 0
     const falling = action === 'fall' ? 1 : 0
     const hurt = action === 'hurt' ? 1 - smooth(phase, 0.55, 1) : 0
@@ -725,9 +711,12 @@ export function createFighter(id: FighterId) {
     const hit = swingAttack ? strike : 0
     const snare = action === 'grab' ? strike : 0
     const rising = action === 'recovery' ? strike : 0
-    const rushing = (santa && action === 'ultimate') || (krampus && action === 'special') ? strike : 0
-    const toss = (santa || agile) && action === 'special' ? strike : 0
-    const burst = (krampus || frost) && action === 'ultimate' ? strike : 0
+    const ride =
+      horseman && action === 'ultimate' ? smooth(f.frame, 0, 14) * (1 - smooth(f.frame, 48, 54)) : 0
+    const rushing =
+      ((santa || horseman) && action === 'ultimate') || (krampus && action === 'special') ? strike : 0
+    const toss = (santa || agile || horseman) && action === 'special' ? strike : 0
+    const burst = (krampus || frost || leprechaun) && action === 'ultimate' ? strike : 0
     const kick = bunny ? slam : 0
     const jab = bunny && action === 'light' ? strike : 0
     const nova = frost ? slam : 0
@@ -735,17 +724,20 @@ export function createFighter(id: FighterId) {
     const release = f.frame - FIGHTERS.bunny.moves.ultimate.startup
     const volley = barrage * (0.5 + 0.5 * cos((2 * PI * release) / VOLLEY.interval))
     const pulse = frost ? strike : 0
-    const dive = running ? 0.28 : 0.51 * rushing + 0.29 * evade
+    const dive = running ? 0.28 : (horseman ? 0.22 : 0.51) * rushing + 0.29 * evade
     const squat = 0.25 * duck + 0.101 * guard + 0.092 * wind + 0.12 * slam
     const bob = (bunny ? 0.058 : 0.037) * bounce + 0.078 * Math.abs(swing) + 0.103 * cheer * bounce
     // Counterbalance the forward lean over the heels. Keep the two faces
     // readable when both players are pushing against the same contact plane.
     const offset =
       (agile ? 0.128 : santa ? 0.125 : 0.237) * (1 - strike) + (running ? 0.286 : 0) + 0.267 * duck
-    const height = bunny ? 0.859 : frost ? 1.031 : 0.922
-    body.position.set(0.162 * strike - 0.064 * wind - offset, height + bob - squat + 0.192 * kick, 0)
+    body.position.set(
+      0.162 * strike - 0.064 * wind - offset,
+      rig.hips + bob + ride * 0.5 - squat + 0.192 * kick,
+      0,
+    )
     body.rotation.z =
-      (frost ? -0.04 : bunny ? -0.138 : santa ? -0.104 : -0.194) +
+      rig.lean +
       0.611 * kick +
       0.213 * nova -
       dive -
@@ -758,7 +750,7 @@ export function createFighter(id: FighterId) {
       0.59 + 0.144 * swing + 0.034 * bounce - 0.38 * wind + 0.976 * hit + 0.491 * snare - 0.25 * cheer
     head.position.set(
       krampus ? 0.16 : 0.058,
-      (bunny ? 1.022 : frost ? 1.226 : santa ? 1.148 : 1.051) + 0.018 * bounce - 0.088 * guard,
+      rig.neck + (horseman ? 0.064 : 0.018) * bounce - 0.088 * guard,
       0.058,
     )
     head.rotation.set(
@@ -776,7 +768,12 @@ export function createFighter(id: FighterId) {
         -0.299 * side + 0.051 * sin(time * 6 + i),
       )
     }
-    if (scarf) {
+    if (lanternLight && scarf) {
+      lanternLight.color.setScalar(1.54 + 0.132 * bounce + 0.39 * strike + 0.17 * f.terror)
+      scarf.position.set(-0.19, 0.71, -0.32)
+      scarf.rotation.z = -0.025 - 0.44 * dive - 0.26 * rushing + 0.033 * sin(5 * time)
+      scarf.rotation.y = -0.19 - 0.115 * sin(3 * time)
+    } else if (scarf) {
       scarf.position.set(agile ? -0.19 : -0.291, bunny ? 0.69 : frost ? 0.818 : 0.758, -0.243)
       scarf.rotation.z = 0.414 - 0.307 * dive + 0.096 * sin(time * 6) - 0.311 * hit - 0.391 * rushing
       scarf.rotation.x = 0.153 * sin(time * 4)
@@ -792,6 +789,11 @@ export function createFighter(id: FighterId) {
         -0.194 * side,
       )
       foot.rotation.set(0, near ? -0.447 : 0.15, lift * side + (inAir ? (near ? -0.91 : 0.27) : 0))
+      if (ride) {
+        foot.position.y += 0.73 * ride
+        foot.position.z -= 0.213 * ride * side
+        foot.position.x += ride * (0.28 - side * 0.316)
+      }
       if (kick && !near) {
         // Drive the front boot from the floor to an upward follow-through.
         const move = FIGHTERS.bunny.moves.heavy
@@ -807,6 +809,7 @@ export function createFighter(id: FighterId) {
       ankle.set(0, 0.184, 0).applyQuaternion(foot.quaternion).add(foot.position)
       knee.lerpVectors(hip, ankle, 0.511)
       const bend = 0.129 + 0.467 * lift + 0.164 * duck + (inAir ? 0.141 : 0)
+      knee.x += 0.289 * ride
       knee.x += near ? bend * 0.5 : bend + 0.178 * kick
       if (!near) knee.y += 0.304 * kick
       knee.z += near ? bend : -0.46 * bend
@@ -814,7 +817,7 @@ export function createFighter(id: FighterId) {
       stretch(shin, knee, ankle, delta)
 
       shoulder
-        .set((agile ? 0.411 : 0.525) * side, bunny ? 0.581 : 0.641, 0)
+        .set((agile ? 0.411 : 0.525) * side, bunny || leprechaun ? 0.581 : 0.641, 0)
         .applyQuaternion(chest.quaternion)
         .applyQuaternion(body.quaternion)
         .add(body.position)
@@ -888,6 +891,27 @@ export function createFighter(id: FighterId) {
           hand.x += 0.039 + 0.298 * hit - 0.19 * toss
         }
       }
+      if (leprechaun) {
+        if (near) {
+          hand.y += 0.09 + 0.27 * strike
+          if (portrait) hand.set(-0.71, 0.79 + 0.025 * bounce, 0.44)
+        } else {
+          const flick =
+            cos(((f.frame - FIGHTERS.leprechaun.moves.special.startup) * 2 * PI) / BARRAGE.interval) * toss
+          hand.y += 0.12 - 0.33 * toss - 0.26 * flick
+          hand.x += 0.148 * flick - 0.1
+        }
+      }
+      if (horseman) {
+        if (near) {
+          hand.x += -0.196 - 0.18 * wind + 0.546 * hit - 0.3 * ride
+          hand.y += 0.18 + 0.141 * strike + 0.46 * ride
+          if (portrait) hand.set(-0.712, 0.391 + 0.04 * bounce, 0.478)
+        } else {
+          hand.x -= 0.524 * ride
+          hand.y -= 0.37 * toss + 0.104 * ride
+        }
+      }
       hand.applyQuaternion(body.quaternion).add(body.position)
       elbow.lerpVectors(shoulder, hand, 0.52)
       elbow.x -= (near ? 0.297 : 0.136) * (1 - strike)
@@ -905,12 +929,17 @@ export function createFighter(id: FighterId) {
         fist.rotation.y = near ? -0.332 : 0.124
         fist.rotation.z = near ? 0.033 * hit - 0.245 + 0.774 * burst : 0.081 - 0.313 * toss + 0.413 * burst
       }
-      // In the portrait pose, hold the painted egg beside the face.
-      const posing = bunny && portrait
+      // Lift the egg or the lucky coin beside the face for the gallery.
+      const posing = (bunny || leprechaun) && portrait
       if (near === posing && focus) {
         focus.position.copy(hand)
         focus.rotation.y = posing ? 0.31 : time * (bunny ? 4.6 : 2.44)
-        if (bunny) {
+        if (leprechaun) {
+          focus.visible = posing || (!hurt && !guard && !hit && !evade)
+          focus.position.y += posing ? 0.264 : 0.312 + 0.073 * bounce
+          focus.rotation.y = posing ? 0.27 : time * 5
+          focus.scale.setScalar(posing ? 1.22 : 1 + 0.5 * burst)
+        } else if (bunny) {
           focus.scale.setScalar(posing ? 1.17 : 1)
           focus.visible =
             posing ||
@@ -928,6 +957,18 @@ export function createFighter(id: FighterId) {
         }
       }
       if (!near) continue
+      if (spectral) {
+        spectral.position.copy(hand)
+        spectral.rotation.z =
+          (portrait ? 0.466 : 0.79) +
+          0.048 * bounce +
+          0.123 * swing +
+          0.168 * wind -
+          2.23 * hit -
+          0.32 * cheer -
+          0.267 * ride
+        spectral.rotation.y = 0.107 + 0.315 * guard - 0.116 * slam
+      }
       if (cane) {
         const heavy = action === 'heavy'
         cane.position.copy(hand)

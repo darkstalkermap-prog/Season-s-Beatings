@@ -17,10 +17,12 @@ TypeScript keeps command, fighter and event contracts explicit. Vite bundles the
 | `src/sim/match.ts` | Simultaneous contacts, projectiles, knockback, hit freeze, energy, stocks and winner |
 | `src/sim/ai.ts` | Seeded CPU reaction intervals, attack ranges, recovery and defense |
 | `src/visuals/scene.ts`, `camera.ts` | Framing, lighting, resolution scaling, shadows and world-to-HUD coordinates |
-| `src/visuals/fighter.ts`, `sculpt.ts`, `fighterMaterial.ts`, `portraits.ts`, `bunnyAndFrost.ts` | Character rigs, merged geometry, movement, attack and victory poses |
+| `src/visuals/fighter.ts`, `sculpt.ts`, `fighterMaterial.ts`, `portraits.ts`, `bunnyAndFrost.ts`, `legends.ts`, `horseman.ts`, `leprechaun.ts` | Character rigs, merged geometry, movement, attack and victory poses |
 | `src/visuals/arena.ts`, `workshopMesh.ts`, `workshopSky.ts` | Workshop platforms, machinery and valley texture |
 | `src/visuals/dungeon.ts`, `dungeonFire.ts` | Dungeon platforms, chains, fire and embers |
-| `src/visuals/effects.ts` | Projectile models, pooled particles, attack arcs, impact and ultimate effects |
+| `src/visuals/kingdom.ts`, `kingdomPalace.ts`, `kingdomSky.ts` | Frozen Kingdom ice bridge and aurora |
+| `src/visuals/wonderland.ts`, `wonderlandPaint.ts` | Easter Wonderland village, eggs and mushroom platforms |
+| `src/visuals/effects.ts`, `midnightRide.ts` | Projectile models, pooled particles, attack arcs, impact and ultimate effects |
 | `src/views.ts`, `guide.ts`, `hud.ts`, `icons.ts`, `styles.css`, `snow.ts` | Interface, HUD, responsive layout and menu effects |
 | `src/preferences.ts`, `audio.ts` | Saved settings, synthesized music and sound effects |
 
@@ -36,11 +38,13 @@ The simulation advances in steps of 1/60 second. Each tick samples two complete 
 
 The actor origin is at the feet. Y increases upward, positions are world units and velocities are units per second. Platforms check downward crossings. Hit tests use directional bounds or a radial distance. Damage raises launch speed and stun, weight reduces speed, and a momentum bonus applies to melee swings. A grounded block absorbs most damage. Throws and ultimates beat guard. Each dodge has 13 protected frames and a 38-tick cooldown. The action timer and the cooldown serve different purposes. Each life lost means 54 ticks out and then 90 ticks of protection that ends on attack. A simultaneous final KO grants both a sudden-death life at 100% damage.
 
-`MatchOptions.stage` selects a layout from `STAGES` and defaults to `workshop`. Both decks span 25 units with ring-outs beyond x = ±20, below y = −7 or above y = 15. Both have two lower ledges at 3.05. At 5.85, the workshop has two inner ledges and the dungeon has one central platform. Holding down skips ledges on descent outside hit stun. The CPU uses each layout for pursuit and recovery.
+`MatchOptions.stage` selects a layout from `STAGES` and defaults to `workshop`. All four decks span 25 units with ring-outs beyond x = ±20, below y = −7 or above y = 15. Workshop and Dungeon have two ledges at 3.05. At 5.85, the workshop has two inner ledges and the dungeon has one central platform. Frozen Kingdom places its outer ledges at 2.8, a central ledge at 3.25 and two upper ledges at 6.2. Easter Wonderland has two mushroom platforms at 3.25. Holding down skips ledges on descent outside hit stun. The CPU uses each layout for pursuit and recovery.
 
 `SPRING` rewards Easter Bunny with up to 15% extra speed after 60 ticks of running or steering in the air. `FROSTBITE` triggers on two clean Jack Frost hits within 150 ticks, excluding throws, or one Absolute Zero. It reduces movement speed by 26% for 72 ticks, then grants 120 ticks of immunity.
 
-`SPECIAL_SHOTS` defines arcing presents and eggs plus straight ice shards that pass over crouching rivals. Eggpocalypse uses `VOLLEY` to launch five eggs eight ticks apart. Early hits cause a short stagger so a rival can dodge the stronger final egg.
+`TERROR` gives the Horseman a three-second bonus after landing close hits. Each of three stacks adds 4% speed and 3% launch power. The Leprechaun blinks on the sixth dodge frame. `FORTUNE` saves one bonus per successful dodge, capped at three. Landing a heavy hit consumes those bonuses. `GOLD_TRAP` uses the projectile pool for three stationary traps. They arm after 18 ticks, last 72 ticks and disappear together on contact or evasion.
+
+`SPECIAL_SHOTS` defines arcing presents, pumpkins, coins and eggs plus straight ice shards that pass over crouching rivals. Eggpocalypse uses `VOLLEY` to launch five eggs eight ticks apart. Gold Coin Barrage uses `BARRAGE` to launch three coins six ticks apart. Early hits cause a short stagger so a rival can dodge the final shot.
 
 One render can consume multiple ticks. The loop caps catch-up at 100 ms to avoid an unbounded backlog. Stall time beyond that is discarded. Long stalls can slow play. The HUD timer reports simulation time, excluding countdown and pauses. Effects and audio consume events immediately after each simulation step, before the next step clears them. The renderer never decides hits. The menu uses a separate low-rate canvas for snow. Rematches create fresh simulation state and reset the existing stage and effects pools.
 
@@ -58,7 +62,7 @@ Static details are batched by material. The fighter rigs bend at the elbows and 
 
 1. Extend `FighterId` and add a stats entry to `FIGHTERS`. Use the existing attack slots for light, heavy, special, grab, recovery and ultimate. Tune reach, timing, base launch, damage growth, slope and stun together. Stats include running speed, jump impulse, weight, guard and energy bonuses.
 2. Existing moves support melee, projectiles, rushes and radial bursts. For a new shape, extend the tagged move type, implement its deterministic contact test in the simulation, update movement and CPU range estimates, then add presentation hooks. Keep hit detection independent of animation. A genuinely new command needs an Input field, device maps, binding validation, a guide entry and tests.
-3. Build a model with the same feet origin, roughly 2.1 units of height before accessories, facing right at rest. Drive poses from the move data. Wire the model into `createFighter`. Add selection and HUD portraits, accessible names, descriptions, sounds and effects. Selecting a fighter already assigned to the rival swaps the slots. Mirror matches would need a rig per slot.
+3. Build a model with the same feet origin, roughly 2.1 units of height before accessories, facing right at rest. Drive poses from the move data. Register its factories and joint offsets in `rigs`, then wire specific poses into `createFighter`. Add selection and HUD portraits, accessible names, descriptions, sounds and effects. Selecting a fighter already assigned to the rival swaps the slots. Mirror matches would need a rig per slot.
 4. Test first and last active frames, single contact, guarding, evasion, simultaneous hits, ledge recovery, energy and CPU behavior. Retune frame data before adding animation polish.
 
 ### Arenas and modes

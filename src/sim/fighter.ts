@@ -1,5 +1,18 @@
 import type { Action, Fighter, FighterId, Input, SoundName } from '../types'
-import { DODGE, FIGHTERS, FROSTBITE, GRAVITY, HZ, MAX_FALL, SPRING, STAGE, isAttack, landingY } from './rules'
+import {
+  DODGE,
+  FIGHTERS,
+  FORTUNE,
+  FROSTBITE,
+  GRAVITY,
+  HZ,
+  MAX_FALL,
+  SPRING,
+  STAGE,
+  TERROR,
+  isAttack,
+  landingY,
+} from './rules'
 import type { Attack, Stage } from './rules'
 
 export type Emit = (type: SoundName, player: number, x?: number, y?: number) => void
@@ -30,6 +43,9 @@ export class Brawler implements Fighter {
   momentum = 0
   slow = 0
   frostImmune = 0
+  terror = 0
+  fortune = 0
+  private terrorTime = 0
 
   private chill = 0
   private readonly layout: Stage
@@ -119,6 +135,11 @@ export class Brawler implements Fighter {
     } else this.chill = FROSTBITE.window
   }
 
+  buildTerror() {
+    this.terror = Math.min(TERROR.max, this.terror + 1)
+    this.terrorTime = TERROR.duration
+  }
+
   private launch(vy: number) {
     this.coyote = 0
     this.grounded = false
@@ -194,6 +215,7 @@ export class Brawler implements Fighter {
     if (this.held) return
     if (this.invulnerable) this.invulnerable--
     if (this.chill) this.chill--
+    if (this.terrorTime && --this.terrorTime === 0) this.terror = 0
     if (this.frostImmune) this.frostImmune--
     if (this.slow && --this.slow === 0) this.frostImmune = FROSTBITE.immunity
     if (this.drop) this.drop--
@@ -205,6 +227,7 @@ export class Brawler implements Fighter {
         this.x = this.index === 0 ? -1.4 : 1.4
         this.y = 4.5
         this.facing = this.index === 0 ? 1 : -1
+        this.terror = this.terrorTime = this.fortune = 0
         this.momentum = this.slow = this.chill = this.frostImmune = 0
         this.damage = this.spawnDamage
         this.spawnDamage = 0
@@ -236,7 +259,7 @@ export class Brawler implements Fighter {
     if (rushing) {
       this.vx = this.facing * move.speed
     } else if (sliding) {
-      this.vx = this.facing * 13.5
+      this.vx = stats.passive === 'fortune' ? 0 : this.facing * 13.5
     } else if (this.action === 'hurt') {
       this.vx = approach(this.vx, 0, 4)
     } else if (charge && this.frame >= move.startup) {
@@ -248,11 +271,16 @@ export class Brawler implements Fighter {
     } else if (move && this.action !== 'recovery') {
       this.vx = approach(this.vx, 0, this.grounded ? 26 : 8)
     } else {
-      const speed = stats.run * (1 + this.momentum * SPRING.bonus) * (this.slow ? FROSTBITE.speed : 1)
+      const speed =
+        stats.run *
+        (1 + this.momentum * SPRING.bonus + this.terror * TERROR.speed) *
+        (this.slow ? FROSTBITE.speed : 1)
       this.vx = approach(this.vx, this.steer * speed, this.grounded ? 80 : this.steer ? 34 : 18)
     }
     const safe = Math.abs(this.x) <= this.layout.edge && this.y >= 0
-    this.x += this.vx / HZ
+    if (sliding && stats.passive === 'fortune' && this.frame === FORTUNE.blinkFrame) {
+      this.x += this.facing * FORTUNE.blinkDistance
+    } else this.x += this.vx / HZ
     if (safe && (charge || this.action === 'dodge') && Math.abs(this.x) > this.layout.edge - 0.1) {
       this.x = Math.sign(this.x) * (this.layout.edge - 0.1)
       this.vx = 0

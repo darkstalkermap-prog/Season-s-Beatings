@@ -22,6 +22,23 @@ export const STAGES: Record<StageId, Stage> = {
       { left: -3, right: 3, y: 5.85 },
     ],
   },
+  kingdom: {
+    ...STAGE,
+    platforms: [
+      { left: -11, right: -7, y: 2.8 },
+      { left: 7, right: 11, y: 2.8 },
+      { left: -2.3, right: 2.3, y: 3.25 },
+      { left: -6.5, right: -2.7, y: 6.2 },
+      { left: 2.7, right: 6.5, y: 6.2 },
+    ],
+  },
+  wonderland: {
+    ...STAGE,
+    platforms: [
+      { left: -8.6, right: -2.8, y: 3.25 },
+      { left: 2.8, right: 8.6, y: 3.25 },
+    ],
+  },
 }
 // Two simultaneous five-egg volleys with space for in-flight specials.
 export const PROJECTILE_CAPACITY = 16
@@ -29,8 +46,14 @@ export const SPECIAL_SHOTS = {
   present: { speed: 10.8, lift: 4.3, gravity: 17, range: 8 },
   egg: { speed: 13.5, lift: 4.4, gravity: 18, range: 9 },
   shard: { speed: 17, lift: 0, gravity: 0, range: 11 },
+  pumpkin: { speed: 12.4, lift: 5.1, gravity: 19, range: 8.6 },
+  coin: { speed: 16.5, lift: 1.8, gravity: 9, range: 8.9 },
 }
 export const VOLLEY = { speed: 19.25, lifts: [2.5, 4, 6.8, 4.15, 3.25], gravity: 10.2, interval: 8 }
+export const BARRAGE = { lifts: [1.8, 3.4, 2.1], interval: 6 }
+export const GOLD_TRAP = { arming: 18, lifetime: 72, spacing: 3.6 }
+export const TERROR = { duration: 180, max: 3, speed: 0.04, launch: 0.03 }
+export const FORTUNE = { max: 3, damage: 2, blinkFrame: 6, blinkDistance: 3.2 }
 export const FROSTBITE = { window: 150, slow: 72, immunity: 120, speed: 0.74 }
 export const SPRING = { frames: 60, bonus: 0.15 }
 export const GRAVITY = 31
@@ -59,7 +82,7 @@ interface Stats {
   weight: number
   guard: number
   energy: { block: number; heavyBonus: number; streakBonus: number }
-  passive?: 'momentum' | 'frostbite'
+  passive?: 'momentum' | 'frostbite' | 'terror' | 'fortune'
   moves: Record<Attack, Move>
 }
 
@@ -115,7 +138,41 @@ export const FIGHTERS: Record<FighterId, Stats> = {
       ultimate: { startup: 21, active: 13, recovery: 22, damage: 27, reach: 6.2, height: 6.2, base: 10, growth: .136, slope: .95, stun: 19, kind: 'burst' },
     },
   },
+  horseman: {
+    run: 9.5, jump: 15.7, weight: 1.015, guard: .25,
+    energy: { block: 9, heavyBonus: 0, streakBonus: 0 },
+    passive: 'terror',
+    moves: {
+      light:    { startup: 6, active: 5, recovery: 11, damage: 11, reach: 2.48, height: 2.1, base: 4.35, growth: .095, slope: .68, stun: 11 },
+      heavy:    { startup: 12, active: 9, recovery: 19, damage: 18, reach: 2.22, height: 2.1, base: 7.4, growth: .12, slope: .66, stun: 15, kind: 'charge', speed: 13.5 },
+      special:  { startup: 12, active: 1, recovery: 26, damage: 13, reach: 1.64, height: 1.64, base: 6.3, growth: .104, slope: .85, stun: 13, kind: 'pumpkin' },
+      recovery: { startup: 1, active: 12, recovery: 20, damage: 9, reach: 1.5, height: 2.5, base: 3.85, growth: .054, slope: 2, stun: 11 },
+      grab:     { startup: 7, active: 4, recovery: 19, damage: 12, reach: 1.23, height: 1.6, base: 6.5, growth: .101, slope: .93, stun: 14 },
+      ultimate: { startup: 14, active: 34, recovery: 20, damage: 27, reach: 2.15, height: 2.75, base: 10.2, growth: .14, slope: .77, stun: 18, kind: 'charge', speed: 41 },
+    },
+  },
+  leprechaun: {
+    run: 10, jump: 16.3, weight: .95, guard: .25,
+    energy: { block: 9, heavyBonus: 0, streakBonus: 0 },
+    passive: 'fortune',
+    moves: {
+      light:    { startup: 3, active: 4, recovery: 10, damage: 8, reach: 1.63, height: 1.8, base: 4.4, growth: .097, slope: .7, stun: 9 },
+      heavy:    { startup: 10, active: 6, recovery: 18, damage: 15, reach: 2.15, height: 2.15, base: 7.4, growth: .128, slope: .73, stun: 15, kind:'burst' },
+      special:  { startup: 6, active: 13, recovery: 21, damage: 4, reach: 1.4, height: 1.4, base: 6.65, growth: .107, slope: .70, stun: 13, kind: 'coin' },
+      recovery: { startup: 1, active: 11, recovery: 19, damage: 9, reach: 1.24, height: 2.34, base: 3.6, growth: .059, slope: 2, stun: 11 },
+      grab:     { startup: 5, active: 4, recovery: 18, damage: 12, reach: 1.2, height: 1.6, base: 6.5, growth: .104, slope: .98, stun: 13 },
+      ultimate: { startup: 9, active: 1, recovery: 28, damage: 27, reach: 1.5, height: 1.65, base: 10.1, growth: .142, slope: 1, stun: 19, kind: 'coin' },
+    },
+  },
 }
+
+export function isShot(kind: Move['kind']): kind is ProjectileKind {
+  return kind !== undefined && kind !== 'charge' && kind !== 'burst'
+}
+
+export const isFighter = (id: unknown): id is FighterId =>
+  typeof id === 'string' && Object.hasOwn(FIGHTERS, id)
+export const isArena = (id: unknown): id is StageId => typeof id === 'string' && Object.hasOwn(STAGES, id)
 
 export function isAttack(action: Action): action is Attack {
   return (

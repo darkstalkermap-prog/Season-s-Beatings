@@ -1,5 +1,5 @@
 import type { Difficulty, Fighter, Input, Projectile } from '../types'
-import { FIGHTERS, HZ, SPECIAL_SHOTS, STAGE, isAttack } from './rules'
+import { FIGHTERS, HZ, SPECIAL_SHOTS, STAGE, isAttack, isShot } from './rules'
 import type { Move, Stage } from './rules'
 
 const PROFILES = {
@@ -15,8 +15,7 @@ function steer(input: Input, direction: number) {
 }
 
 function engageRange(move: Move) {
-  if (move.kind === 'present' || move.kind === 'egg' || move.kind === 'shard')
-    return SPECIAL_SHOTS[move.kind].range
+  if (isShot(move.kind)) return SPECIAL_SHOTS[move.kind].range
   if (move.kind === 'charge') return Math.min(9, move.reach + (move.speed * move.active) / HZ)
   return move.reach * 0.875
 }
@@ -155,7 +154,7 @@ export class Cpu {
     if (isAttack(self.action) || self.action === 'dodge') return input
 
     const danger = isAttack(foe.action) && distance < 3.5 && Math.abs(dy) < 2
-    const projectile = projectiles.some(
+    const projectile = projectiles.find(
       (p) =>
         p.active &&
         p.owner !== self.index &&
@@ -163,7 +162,15 @@ export class Cpu {
         Math.abs(p.y - self.y - 1) < 1.6,
     )
     if ((danger || projectile) && this.random() < profile.defend) {
-      if (foe.action === 'grab' || this.random() < 0.38) {
+      if (projectile?.kind === 'coin' && projectile.arming > 8 && self.grounded) {
+        input.jump = true
+        steer(input, Math.abs(self.x) > 4 ? -self.x : direction)
+      } else if (
+        foe.action === 'grab' ||
+        foe.action === 'ultimate' ||
+        projectile?.action === 'ultimate' ||
+        this.random() < (self.id === 'leprechaun' ? 0.72 : 0.38)
+      ) {
         input.dodge = true
         steer(input, Math.abs(self.x) > 4 ? -self.x : direction)
       } else {
@@ -193,7 +200,7 @@ export class Cpu {
     } else if (distance <= moves.grab.reach + 0.3 && (foe.action === 'block' || this.random() < 0.23)) {
       input.grab = true
     } else if (distance <= moves.light.reach + 0.4) {
-      if (this.random() < (foe.damage > 55 ? 0.52 : 0.26)) input.heavy = true
+      if (this.random() < (self.fortune > 0 ? 0.63 : foe.damage > 55 ? 0.52 : 0.26)) input.heavy = true
       else input.light = true
     } else if (
       distance < engageRange(moves.special) &&

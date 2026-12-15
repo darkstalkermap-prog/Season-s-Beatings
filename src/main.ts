@@ -12,7 +12,7 @@ import { Touch } from './touch'
 import { HUD } from './hud'
 import { Brawler } from './sim/fighter'
 import { Match } from './sim/match'
-import { HZ } from './sim/rules'
+import { HZ, isArena } from './sim/rules'
 import { snowfall } from './snow'
 import type { Difficulty, FighterId, StageId } from './types'
 import type { Stage } from './visuals/scene'
@@ -202,7 +202,8 @@ function show(next: View) {
     sound.track('menu')
   }
   if (next === 'battle') {
-    sound.track((room?.arena ?? arena) === 'workshop' ? 'battle' : 'dungeon')
+    const music = room?.arena ?? arena
+    sound.track(music === 'workshop' ? 'battle' : music)
     lastTime = performance.now()
     accumulated = 0
   }
@@ -257,7 +258,7 @@ async function inspect(id: FighterId) {
   loading = true
   try {
     await ensureStage()
-    model = new Brawler(id, id === 'frost' || id === 'krampus' ? 1 : 0, 1)
+    model = new Brawler(id, id === 'frost' || id === 'krampus' || id === 'leprechaun' ? 1 : 0, 1)
     angle = 0
     closeUp = false
     show('profile')
@@ -322,13 +323,18 @@ function dispatch(b: HTMLButtonElement) {
   if (act !== 'sound') sound.play(act === 'back' ? 'back' : 'select')
   if (view === 'help' && editor.click(b)) return
   if (view === 'online' && act !== 'back') return pairing.click(act, ui)
+  if (isArena(act)) {
+    if (room) return room.options(act, room.stocks)
+    arena = act
+    return render()
+  }
   if (room) {
     if (act === 'leave') return leaveRoom()
     if (act === 'ready') return room.toggleReady()
     if (act === 'resume') return room.pause(false)
     if (act === 'restart') return room.again()
     if (act === 'choose') return room.choose()
-    if (act === 'workshop' || act === 'dungeon') return room.options(act, room.stocks)
+
     if (act === 'stocks') return room.options(room.arena, (room.stocks % 5) + 1)
     if (act.startsWith('pick-')) return room.pick(act.slice(5) as FighterId)
   }
@@ -353,10 +359,6 @@ function dispatch(b: HTMLButtonElement) {
     case 'zoom':
       closeUp = !closeUp
       return showZoom()
-    case 'workshop':
-    case 'dungeon':
-      arena = act
-      return render()
     case 'stocks':
       stocks = (stocks % 5) + 1
       render()

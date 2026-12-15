@@ -6,18 +6,22 @@
 | --- | --- |
 | `docs/controls.jpg` | In-game screenshot of the controller settings |
 | `docs/online.jpg` | In-game screenshot of the private fighter lobby |
-| `docs/workshop.jpg`, `docs/dungeon.jpg` | In-game screenshots of the workshop and dungeon for the repository overview |
-| `docs/bunny.jpg`, `docs/frost.jpg` | In-game close-ups of the two new fighters beside their portraits |
+| `docs/workshop.jpg`, `docs/dungeon.jpg`, `docs/kingdom.jpg`, `docs/wonderland.jpg` | In-game screenshots of all four arenas for the repository overview |
+| `docs/santa.jpg`, `docs/krampus.jpg`, `docs/bunny.jpg`, `docs/frost.jpg`, `docs/horseman.jpg`, `docs/leprechaun.jpg` | In-game gallery captures of all six fighters beside their portraits |
 | `public/art/clash.webp` | AI-generated holiday fight key art, 1672 × 941, converted to WebP for the title screen |
 | `public/art/logo.webp` | AI-generated transparent Season’s Beatings logotype, 1200 × 600 WebP |
 | `public/art/roster.webp` | AI-generated portrait sheet based on the project key art, two 750 × 750 portraits, Santa on the left |
 | `public/art/rivals.webp` | AI-generated portrait sheet, two 887 × 887 portraits with Easter Bunny on the left and Jack Frost on the right |
-| `src/visuals/fighter.ts`, `sculpt.ts`, `fighterMaterial.ts` | Original procedural rigs, sculpted faces and limbs, Santa’s fur trim and gloves, Krampus’s mane, horns and moving sash, poses and lighting shader |
+| `public/art/legends.webp` | AI-generated original portrait sheet based on both previous sheets, two 887 × 887 portraits with Headless Horseman on the left and Leprechaun on the right |
+| `src/visuals/horseman.ts`, `leprechaun.ts`, `midnightRide.ts` | Procedural pumpkin carving and armor, Leprechaun face, hat and lucky coin, and animated spectral horse |
+| `src/visuals/kingdom.ts`, `kingdomSky.ts`, `kingdomPalace.ts` | Ice bridge, snow, palace, valley and aurora shader |
+| `src/visuals/wonderland.ts`, `wonderlandPaint.ts` | Spring village, eggs, flowering trees, mushroom ledges and drifting petals |
+| `src/visuals/fighter.ts`, `legends.ts`, `sculpt.ts`, `fighterMaterial.ts` | Original procedural rigs, sculpted faces and limbs, Santa’s fur trim and gloves, Krampus’s mane, horns and moving sash, poses and lighting shader |
 | `src/visuals/bunnyAndFrost.ts`, `portraits.ts` | Original procedural models, faces and poses for Easter Bunny and Jack Frost |
 | `src/visuals/dungeon.ts`, `dungeonFire.ts` | Original dungeon scenery, chains, fire and ember effects |
 | `src/visuals/arena.ts`, `workshopMesh.ts`, `workshopSky.ts`, `effects.ts`, `scene.ts` | Original workshop geometry, toy railcars, bells, ledges, canvas textures, contact shadows, gifts, sleigh, chains, eggs, ice shards and effects |
 | `src/guide.ts`, `src/icons.ts`, `public/flake.svg`, `src/snow.ts` | Original SVG controller diagram, icons, favicon and canvas snow |
-| `src/audio.ts` | Original note sequences for Workshop Waltz, Midnight March and Cinder Canticle, result fanfares, synthesized combat and interface sounds. Web Audio generates all sound at runtime. No recordings, loops or samples imported |
+| `src/audio.ts` | Original note sequences for Workshop Waltz, Midnight March, Cinder Canticle, Aurora Glass and Sugar Meadow, result fanfares, synthesized combat and interface sounds. Web Audio generates all sound at runtime. No recordings, loops or samples imported |
 
 The 3D models and scenery are playable prototype assets awaiting final art review. The character concepts draw on traditional folklore. No existing commercial game assets were used. Generated graphics and the title should receive the studio's rights, similarity and trademark review before any commercial release. This register documents provenance.
 

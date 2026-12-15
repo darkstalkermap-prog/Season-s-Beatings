@@ -29,7 +29,7 @@ export function home() {
     </nav>
   </section>
   <button class="studio" data-action="credits" title="Credits">${icon('snow')} Slop Game Studios</button>
-  <div class="version">v0.5.0</div>${tools(true)}`
+  <div class="version">v0.6.0</div>${tools(true)}`
 }
 
 export const names: Record<FighterId, string> = {
@@ -37,9 +37,16 @@ export const names: Record<FighterId, string> = {
   krampus: 'Krampus',
   bunny: 'Easter Bunny',
   frost: 'Jack Frost',
+  horseman: 'Headless Horseman',
+  leprechaun: 'Leprechaun',
 }
 export const roster = Object.keys(names) as FighterId[]
-export const arenas: Record<StageId, string> = { workshop: 'Santa’s Workshop', dungeon: 'Krampus’s Dungeon' }
+export const arenas: Record<StageId, string> = {
+  workshop: 'Santa’s Workshop',
+  dungeon: 'Krampus’s Dungeon',
+  kingdom: 'Frozen Kingdom',
+  wonderland: 'Easter Wonderland',
+}
 export const abilities = {
   santa: [
     'Heavyweight brawler',
@@ -57,13 +64,25 @@ export const abilities = {
     'Spring trickster',
     'Explosive Egg Toss',
     'Eggpocalypse',
-    'Run to build speed. Jump high and lob eggs over your rival.',
+    'Build speed as you run. Leap high and lob explosive eggs.',
   ],
   frost: [
     'Ice mage',
     'Ice Shard',
     'Absolute Zero',
     'Land two ice hits to slow your rival. Keep your distance.',
+  ],
+  horseman: [
+    'Midnight rider',
+    'Flaming Pumpkin',
+    'Midnight Ride',
+    'Close hits build speed and launch power up to three times.',
+  ],
+  leprechaun: [
+    'Golden trickster',
+    'Gold Coin Barrage',
+    'Fool’s Fortune',
+    'Dodge through attacks to power up your next heavy hit.',
   ],
 }
 export const difficulties: Difficulty[] = ['easy', 'normal', 'hard', 'expert']
@@ -121,8 +140,10 @@ export function select(
   }
   function venue(id: StageId) {
     const map = STAGES[id]
+    const host = id === 'kingdom' ? 'Jack Frost' : id === 'wonderland' ? 'Easter Bunny' : null
+    const title = host ? `${host} · ${arenas[id]}` : arenas[id]
     // Draw the platforms from their collision coordinates.
-    return `<button class="venue ${id}" ${room?.seat ? 'disabled' : ''} data-action="${id}" aria-pressed="${arena === id}">
+    return `<button class="venue ${id}" title="${title}" ${room?.seat ? 'disabled' : ''} data-action="${id}" aria-pressed="${arena === id}">
       <svg viewBox="-14 -10 28 13" aria-hidden="true">
         <path d="M-${map.edge} 0h${2 * map.edge}l-2 2h-${2 * map.edge - 4}Z" fill="currentColor"/>
         ${map.platforms.map((p) => `<path d="M${p.left} ${-p.y * 1.35}H${p.right}" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>`).join('')}
@@ -130,7 +151,7 @@ export function select(
       <span>${arenas[id]}</span>
     </button>`
   }
-  const venues = `<div class="venues" role="group" aria-label="Arena">${venue('workshop')}${venue('dungeon')}</div>`
+  const venues = `<div class="venues" role="group" aria-label="Arena">${(Object.keys(arenas) as StageId[]).map(venue).join('')}</div>`
   if (room) {
     const seat = room.seat
     const ready = room.ready[seat]
@@ -180,6 +201,8 @@ const finishes: Record<FighterId, string> = {
   santa: 'Ride the sleigh across the deck, launching anyone in your path.',
   krampus: 'Swing a ring of chains to launch nearby rivals.',
   bunny: 'Fire five painted eggs in a row. The last blast sends your rival flying.',
+  horseman: 'Mount a spectral horse and thunder across the stage, launching your rival.',
+  leprechaun: 'Set three traps near your rival. The first to catch them bursts into gold.',
   frost: 'Call down an ice storm that slows and launches nearby rivals.',
 }
 
@@ -243,8 +266,8 @@ export function credits() {
   return panel(
     'Credits',
     `<div class="credits"><img src="./art/logo.webp" alt="Season’s Beatings">
-    ${tag('Slop Game Studios')}<p>Combat prototype · v0.5.0</p>
-    <p>Original 3D models, AI-assisted illustrations and procedural music featuring <i>Workshop Waltz</i>, <i>Midnight March</i> and <i>Cinder Canticle</i>.</p>
+    ${tag('Slop Game Studios')}<p>Combat prototype · v0.6.0</p>
+    <p>Original 3D models, AI-assisted illustrations and procedural music featuring <i>Workshop Waltz</i>, <i>Midnight March</i>, <i>Cinder Canticle</i>, <i>Aurora Glass</i> and <i>Sugar Meadow</i>.</p>
     <p>Built with <a href="./licenses/three.txt" target="_blank" rel="noopener">Three.js</a> and <a href="./licenses/peerjs.txt" target="_blank" rel="noopener">PeerJS</a>. Type by the <a href="./licenses/barlow.txt" target="_blank" rel="noopener">Barlow</a>, <a href="./licenses/barlow-condensed.txt" target="_blank" rel="noopener">Barlow Condensed</a> and <a href="./licenses/bangers.txt" target="_blank" rel="noopener">Bangers</a> projects.</p></div>`,
   )
 }

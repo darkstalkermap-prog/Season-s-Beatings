@@ -477,9 +477,9 @@ header .tag {
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: calc(1.65 * var(--u));
-  width: calc(84 * var(--u));
+  grid-template-columns: repeat(6, 1fr);
+  gap: calc(1.1 * var(--u));
+  width: min(96vw, 94 * var(--u));
 }
 .card {
   position: relative;
@@ -516,7 +516,12 @@ header .tag {
 .portrait.frost {
   background-image: url('/art/rivals.webp');
 }
+.portrait.horseman,
+.portrait.leprechaun {
+  background-image: url('/art/legends.webp');
+}
 .portrait.krampus,
+.portrait.leprechaun,
 .portrait.frost {
   background-position: right top;
 }
@@ -524,7 +529,7 @@ header .tag {
   border-radius: calc(0.9 * var(--u));
   position: absolute;
   top: 0;
-  mask-image: linear-gradient(black 40%, #000b 56%, transparent 82%);
+  mask-image: linear-gradient(black 53%, #000b 67%, transparent 96%);
 }
 .badge {
   position: absolute;
@@ -547,17 +552,23 @@ header .tag {
   text-shadow: 0 2px 4px #020a20;
 }
 .details h2 {
-  font-size: calc(2.86 * var(--u));
+  font-size: calc(2.25 * var(--u));
   text-align: left;
 }
+.horseman .details h2 {
+  font-size: calc(1.59 * var(--u));
+  line-height: 1.34;
+}
 .details strong {
-  font-size: calc(1.02 * var(--u));
+  display: block;
+  margin-top: 0.24em;
+  font-size: calc(0.98 * var(--u));
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--player, #a3c4ff);
 }
 .special {
-  font: 800 calc(1.38 * var(--u)) var(--type);
+  font: 800 calc(1.19 * var(--u)) var(--type);
   color: var(--gold);
   margin: 0.36em 0 0.2em;
   text-transform: uppercase;
@@ -568,7 +579,7 @@ header .tag {
 .details p {
   color: #d6e4ff;
   font-size: calc(1.07 * var(--u));
-  height: 2.6em;
+  height: 4em;
   line-height: 1.25;
 }
 .pick {
@@ -614,8 +625,8 @@ header .tag {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.65em;
-  padding: 0.58em 0.85em;
+  gap: 0.52em;
+  padding: 0.62em 0.68em;
   font: var(--display);
   font-size: 1.16em;
   text-transform: uppercase;
@@ -627,6 +638,18 @@ header .tag {
 }
 .venue.dungeon {
   background: linear-gradient(145deg, #7c3538, #2c193a);
+}
+.venue.kingdom {
+  background: linear-gradient(145deg, #495cae, #233055);
+}
+.venue.kingdom svg {
+  color: #b5feff;
+}
+.venue.wonderland {
+  background: linear-gradient(145deg, #166f69, #183043);
+}
+.venue.wonderland svg {
+  color: #91fabb;
 }
 .venue[aria-pressed='true'] {
   border-color: var(--gold);
@@ -655,7 +678,7 @@ header .tag {
 }
 .options {
   gap: 1em;
-  font: 800 calc(1.45 * var(--u)) var(--type);
+  font: 800 calc(1.24 * var(--u)) var(--type);
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
@@ -869,7 +892,7 @@ button.option:hover {
     font-size: 5.4vw;
   }
   .select .options {
-    font-size: 1.8vw;
+    font-size: 1.27vw;
   }
   .select .banner,
   .pause .banner,
@@ -883,7 +906,7 @@ button.option:hover {
     font-size: 5vw;
   }
 }
-@media (max-width: 740px) and (orientation: portrait) {
+@media (orientation: portrait) {
   .page {
     --u: 1.68vw;
   }
@@ -905,42 +928,53 @@ button.option:hover {
     font-size: 7.5vw;
   }
   .cards {
-    grid-template-columns: repeat(2, 1fr);
-    width: 90vw;
-    gap: 3.8vw;
+    grid-template-columns: repeat(3, 1fr);
+    width: 94vw;
+    gap: 2.4vw;
   }
   .card {
-    height: 52vw;
+    height: 46vw;
+  }
+  .fighter .portrait {
+    mask-image: linear-gradient(black 65%, transparent 100%);
   }
   .details {
-    bottom: 19%;
+    bottom: 22%;
   }
   .details h2 {
-    font-size: 6vw;
+    font-size: 4.45vw;
+  }
+  .horseman .details h2 {
+    font-size: 3.1vw;
   }
   .details strong {
-    font-size: 2.7vw;
+    font-size: 1.93vw;
   }
-  .details p {
+  .details p,
+  .special {
     display: none;
   }
-  .special {
-    font-size: 3.4vw;
-  }
   .badge {
-    font-size: 4.4vw;
+    font-size: 3.65vw;
   }
   .pick {
-    height: 14%;
-    font-size: 3.7vw;
+    height: 17%;
+    font-size: 3.6vw;
+  }
+  .select .modelButton {
+    font-size: clamp(12px, 3.6vw, 24px);
+    right: 0.18em;
+    top: 0.18em;
   }
   .select .options {
     font-size: 3.6vw;
     gap: 0.6em;
     flex-wrap: wrap;
   }
-  .venues {
-    width: 100%;
+  .select .venues {
+    width: 95%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     justify-content: center;
   }
   .venue {
@@ -1335,20 +1369,65 @@ button.option:hover {
     display: none;
   }
   .details h2 {
-    font-size: 5.4dvh;
+    font-size: calc(2.2 * var(--u));
   }
   .details strong {
-    font-size: 2.15dvh;
+    font-size: calc(0.98 * var(--u));
   }
   .special {
-    font-size: 2.7dvh;
+    font-size: calc(1.16 * var(--u));
   }
   .pick {
     height: 13%;
     font-size: 3.15dvh;
   }
   .select .options {
-    font-size: 2.95dvh;
+    font-size: min(2.26dvh, 1.24vw);
+  }
+}
+
+/* Keep arena and player selection together on shorter portrait screens. */
+@media (orientation: portrait) and (min-aspect-ratio: 3/5) {
+  .page.select {
+    gap: 1.25dvh;
+    padding-top: 7.5dvh;
+  }
+  .select .tag {
+    display: none;
+  }
+  .select h1 {
+    font-size: 5dvh;
+  }
+  .cards {
+    width: min(94vw, 60dvh);
+    gap: 1.4dvh;
+  }
+  .card {
+    height: 26dvh;
+  }
+  .badge,
+  .pick {
+    font-size: 2.2dvh;
+  }
+  .select .modelButton {
+    font-size: 1.95dvh;
+  }
+  .details h2 {
+    font-size: 2.74dvh;
+  }
+  .horseman .details h2 {
+    font-size: 2dvh;
+  }
+  .details strong {
+    font-size: 1.16dvh;
+  }
+  .select .options {
+    font-size: 2dvh;
+    width: min(100%, 62dvh);
+  }
+  .select .banner.gold {
+    font-size: 4.2dvh;
+    width: 38dvh;
   }
 }
 
@@ -1548,6 +1627,15 @@ button.option:hover {
 }
 .showcase.frost {
   --accent: #1365aa;
+}
+.showcase.horseman {
+  --accent: #793870;
+}
+.showcase.leprechaun {
+  --accent: #0f6f49;
+}
+.showcase.horseman .moveList h1 {
+  font-size: 2.04em;
 }
 .showcase > .round {
   position: absolute;

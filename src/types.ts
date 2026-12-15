@@ -1,5 +1,5 @@
-export type FighterId = 'santa' | 'krampus' | 'bunny' | 'frost'
-export type StageId = 'workshop' | 'dungeon'
+export type FighterId = 'santa' | 'krampus' | 'bunny' | 'frost' | 'horseman' | 'leprechaun'
+export type StageId = 'workshop' | 'dungeon' | 'kingdom' | 'wonderland'
 export type Action =
   | 'idle'
   | 'run'
@@ -69,9 +69,11 @@ export type Fighter = {
   momentum: number
   slow: number
   frostImmune: number
+  terror: number
+  fortune: number
 }
 export type MatchEvent = { type: SoundName; x: number; y: number; player: number }
-export type ProjectileKind = 'present' | 'egg' | 'shard'
+export type ProjectileKind = 'present' | 'egg' | 'shard' | 'pumpkin' | 'coin'
 export type Projectile = {
   active: boolean
   x: number
@@ -80,6 +82,7 @@ export type Projectile = {
   vy: number
   owner: number
   kind: ProjectileKind
+  arming: number
   action: 'special' | 'ultimate'
 }
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'expert'

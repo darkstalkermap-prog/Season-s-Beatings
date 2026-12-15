@@ -201,6 +201,48 @@ test('two private browsers join by invite, fight, pause, rematch and leave', asy
   }
 })
 
+test('friends can change the arena and play both new fighters in Frozen Kingdom', async ({
+  browser,
+  page: host,
+}) => {
+  const guest = await browser.newPage({ viewport: host.viewportSize() })
+  const pages = [host, guest]
+  try {
+    await connectLocally(pages)
+    await host.goto('/')
+    await click(host, 'online')
+    await click(host, 'host')
+    const invite = host.locator('[data-invite]')
+    await expect(invite).toHaveValue(/#join=[a-z0-9]{12}$/i)
+    await guest.goto(await invite.inputValue())
+    await click(guest, 'join')
+    await expect(guest.locator('.lobby')).toBeVisible()
+    await click(guest, 'pick-horseman')
+    await expect(host.locator('[data-action=pick-horseman]')).toBeDisabled()
+    await click(host, 'pick-leprechaun')
+    await click(host, 'wonderland')
+    await expect(guest.locator('[data-action=wonderland]')).toBeVisible()
+    await click(host, 'kingdom')
+    await expect(guest.locator('[data-action=kingdom]')).toBeVisible()
+    await click(host, 'ready')
+    await click(guest, 'ready')
+    for (const page of pages) {
+      await expect(page.locator('.status.p1 .id')).toContainText('Leprechaun')
+      await expect(page.locator('.status.p2 .id')).toContainText('Headless Horseman')
+      await expect(page.locator('.timer span')).not.toHaveText('0:00', { timeout: 30_000 })
+    }
+    await guest.keyboard.press('KeyE')
+    for (const page of pages)
+      await expect(page.locator('.status.p1 .damage span')).toHaveText(
+        String(FIGHTERS.horseman.moves.special.damage),
+      )
+    await host.keyboard.press('Escape')
+    await expect(guest.locator('.pause .tag')).toContainText('Frozen Kingdom')
+  } finally {
+    await guest.close()
+  }
+})
+
 test('a malformed or expired invitation can be retried without reloading', async ({ page }) => {
   await connectLocally([page])
   await page.goto('/#join=short')

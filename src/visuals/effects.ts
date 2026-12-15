@@ -1,6 +1,20 @@
 import * as T from 'three'
-import { DODGE, FIGHTERS, isAttack, PROJECTILE_CAPACITY, STAGES, VOLLEY, type Move } from '../sim/rules'
-import type { Fighter, FighterId, GameState, MatchEvent } from '../types'
+import {
+  BARRAGE,
+  DODGE,
+  FIGHTERS,
+  FORTUNE,
+  GOLD_TRAP,
+  isAttack,
+  isShot,
+  PROJECTILE_CAPACITY,
+  STAGES,
+  VOLLEY,
+  type Move,
+} from '../sim/rules'
+import type { Fighter, FighterId, GameState, MatchEvent, Projectile } from '../types'
+import { createSteeds } from './midnightRide'
+import { Sculpt } from './sculpt'
 import { WorkshopMesh } from './workshopMesh'
 
 const { PI, cos, sin, min, max, abs } = Math
@@ -13,9 +27,65 @@ const gold = 0xffc434,
   cherry = 0xff1036,
   mint = 0x52ffd1,
   rose = 0xff4398,
-  glacier = 0x2d82ff
-const accent: Record<FighterId, number> = { santa: amber, krampus: ember, bunny: mint, frost: ice }
+  glacier = 0x2d82ff,
+  violet = 0xa656ff,
+  emerald = 0x24ee80
+const rainbow = [0xff5854, gold, emerald, ice, violet]
+const accent: Record<FighterId, number> = {
+  santa: amber,
+  krampus: ember,
+  bunny: mint,
+  frost: ice,
+  horseman: 0xff721a,
+  leprechaun: gold,
+}
+const secondary: Record<FighterId, number> = {
+  santa: cherry,
+  krampus: cherry,
+  bunny: rose,
+  frost: glacier,
+  horseman: violet,
+  leprechaun: emerald,
+}
 const clamp = (t: number) => min(1, max(0, t))
+
+function makePumpkin() {
+  const m = new Sculpt()
+  for (let i = 0; i < 9; i++) {
+    const a = (TAU * i) / 9
+    m.ball(i % 2 ? 0xff7105 : 0xed4300, [0.207 * sin(a), 0, 0.207 * cos(a)], [0.181, 0.326, 0.181], 0, 10)
+  }
+  m.tuft(0x431832, [
+    [0, 0.18, 0, 0.074],
+    [0.054, 0.37, 0, 0.067],
+    [-0.029, 0.465, 0, 0.038],
+    [-0.124, 0.432, 0, 0],
+  ])
+  m.ball(0x468131, [0.139, 0.322, 0], [0.11, 0.04, 0.07], 0.35)
+  for (const side of [-1, 1]) {
+    m.gem(0x500825, [side * 0.16, 0.064, 0.353], [0.149, 0.112, 0.045], 0.41 * side)
+    m.gem(0xffff8b, [side * 0.15, 0.065, 0.393], [0.097, 0.055, 0.026], 0.41 * side)
+  }
+  m.ball(0x490825, [0, -0.137, 0.315], [0.251, 0.089, 0.075])
+  for (let i = -2; i <= 2; i++)
+    m.gem(0xffda34, [i * 0.081, -0.149 + i * i * 0.014, 0.378 - i * i * 0.012], [0.062, 0.065, 0.026])
+  return new T.Mesh(m.bake(), new T.MeshBasicMaterial({ vertexColors: true }))
+}
+
+function makeCoin() {
+  const m = new WorkshopMesh()
+  m.disc(0xff9503, 0, 0, 0, 0.306, 0.108)
+  for (const side of [-1, 1]) {
+    m.ring(0xffff85, 0, 0, side * 0.052, 0.281, 0.027)
+    m.disc(0xffcf2c, 0, 0, side * 0.059, 0.238, 0.022)
+    for (let i = 0; i < 4; i++) {
+      const a = (TAU * i) / 4 + 0.24
+      m.ball(0x945109, 0.109 * cos(a), 0.109 * sin(a), side * 0.077, 0.089, 0.089, 0.018)
+      m.ball(0xffff69, 0.1 * cos(a), 0.1 * sin(a), side * 0.093, 0.076, 0.076, 0.013, false)
+    }
+  }
+  return m.mesh()
+}
 
 function makeGift() {
   const box = new WorkshopMesh()
@@ -255,13 +325,20 @@ export class Effects {
   readonly root = new T.Group()
   private strokes = new Strokes()
   // Only one mesh per simulation slot. Swap shared geometries as slots are reused.
-  private shapes = { present: makeGift(), egg: makeEgg(rose, mint), shard: makeShard() }
+  private shapes = {
+    present: makeGift(),
+    egg: makeEgg(rose, mint),
+    shard: makeShard(),
+    pumpkin: makePumpkin(),
+    coin: makeCoin(),
+  }
   private festivalEgg = makeEgg(0x18ed9e, 0xc563ff)
   private projectiles: T.Mesh[] = Array.from({ length: PROJECTILE_CAPACITY }, () =>
     this.shapes.present.clone(),
   )
   private sleighs = [makeSleigh()]
   private chains = [makeChains()]
+  private steeds = createSteeds()
   private next = 0
   private pool: Puff[] = Array.from({ length: 128 }, () => ({
     type: 'spark',
@@ -278,7 +355,13 @@ export class Effects {
   constructor() {
     this.sleighs.push(this.sleighs[0].clone())
     this.chains.push(this.chains[0].clone())
-    this.root.add(this.strokes.mesh, ...this.projectiles, ...this.sleighs, ...this.chains)
+    this.root.add(
+      this.strokes.mesh,
+      ...this.projectiles,
+      ...this.sleighs,
+      ...this.chains,
+      ...this.steeds.map((s) => s.root),
+    )
     this.reset()
   }
 
@@ -333,7 +416,7 @@ export class Effects {
         x += actor.facing * 0.69
         break
       case 'dodge':
-        tint = ice
+        tint = actor.id === 'leprechaun' ? emerald : ice
         power = 0.54
         count = 5
         break
@@ -382,7 +465,7 @@ export class Effects {
     }
     this.spawn('pulse', x, y, 1.09 * power, tint, 0.26)
     this.spawn('glint', x, y, 1.12 * power, white, 0.17)
-    const flash = actor.id === 'frost' ? glacier : actor.id === 'bunny' ? rose : cherry
+    const flash = secondary[actor.id]
     for (let i = 0; i < count; i++) {
       const theta = (TAU * (i + Math.random() * 0.8)) / count
       const speed = (3.2 + Math.random() * 6.3) * power
@@ -422,6 +505,13 @@ export class Effects {
   private status(f: Fighter, time: number, reduced: boolean) {
     if (f.action === 'ko') return
     const { x, y } = f
+    for (let i = 0; i < f.fortune + f.terror; i++) {
+      const a = (reduced ? 0 : time * 3) + (TAU * i) / 3
+      const u = x - f.facing * (0.873 + 0.166 * cos(a)),
+        v = y + 0.73 + i * 0.273 + 0.074 * sin(a)
+      if (f.fortune) this.glint(u, v, 0.113, gold, 0.97)
+      else this.strokes.streak(u, v, -0.35, -f.facing * 0.079, 0.177, 0.074, i % 2 ? violet : ember, 0.86)
+    }
     if (f.slow) {
       // Orbit the boots so the impaired movement stays legible during attacks.
       const fade = min(1, f.slow / 10)
@@ -446,6 +536,49 @@ export class Effects {
           f.momentum * (1 - phase),
         )
       }
+    }
+  }
+
+  private luckBurst(f: Fighter, move: Move, active: number, weight: number, reduced: boolean) {
+    const s = this.strokes
+    const x = f.x,
+      y = f.y + 1
+    const spin = reduced ? 0 : f.frame * 0.047
+    const expansion = clamp((active + 2) / 4)
+    const r = move.reach
+    s.arc(x, y, -0.55, r, 0.084 + expansion * 0.32, emerald, (0.51 + 0.45 * expansion) * weight)
+    if (!expansion) return
+    // Four lobes blossom from the caster. Keep the space in front of both fighters clear.
+    for (let i = 0; i < 4; i++) {
+      const a = spin + (PI / 2) * i
+      const dx = 0.535 * r * cos(a) * expansion,
+        dy = 0.535 * r * sin(a) * expansion
+      s.arc(x + dx, y + dy, -0.6, 0.415 * r * expansion, 0.48 * expansion, emerald, 0.88 * weight)
+      this.glint(x + 1.69 * dx, y + 1.69 * dy, 0.22 * weight, white, weight)
+      if (!reduced) s.arc(x, y, -0.48, r - 0.123, 0.14, gold, weight, a - 0.42, 0.94, 1, true)
+    }
+  }
+
+  private goldTrap(p: Projectile, time: number, reduced: boolean) {
+    const s = this.strokes
+    const { reach, height } = FIGHTERS.leprechaun.moves.ultimate
+    const { x, y } = p
+    const armed = !p.arming
+    const progress = 1 - p.arming / GOLD_TRAP.arming
+    const color = armed ? cherry : gold
+    const floor = y - 0.4
+    // Non-damaging windup fills in gold before the red perimeter ignites.
+    s.arc(x, floor + 0.216, 0.93, reach, 0.31, color, 1, 0, TAU, 0.169)
+    s.arc(x, floor + 0.216, 0.93, reach * progress, 0.59, armed ? ember : emerald, 0.89, 0, TAU, 0.169)
+    for (let i = -1; i <= 1; i += 2) {
+      s.streak(x + i * reach, floor + height * 0.5, -0.26, 0, height * 0.5, 0.078, color, 0.91)
+      this.glint(x + i * reach, floor + height, 0.133, color, 0.98)
+    }
+    if (reduced) return
+    for (let i = 0; i < 6; i++) {
+      const k = (time * 1.67 + i / 6) % 1
+      const dx = (i % 2 ? 1 : -1) * reach * (0.28 + 0.11 * i)
+      this.glint(x + dx, floor + 0.162 + k * 1.27, 0.142 * (1 - k), i % 2 ? gold : white, 1 - k)
     }
   }
 
@@ -487,7 +620,8 @@ export class Effects {
     const glow = accent[f.id]
     const sleigh = this.sleighs[index]
     const chains = this.chains[index]
-    sleigh.visible = chains.visible = false
+    const steed = this.steeds[index]
+    sleigh.visible = chains.visible = steed.root.visible = false
     this.status(f, time, reduced)
     if (action === 'block') {
       // Rim-lit bubble with an asymmetric glint on the defending side.
@@ -499,6 +633,29 @@ export class Effects {
     }
     if (action === 'dodge' && frame < DODGE.safeFrames) {
       const k = frame / DODGE.safeFrames
+      if (f.id === 'leprechaun') {
+        const fade = 1 - abs(frame - FORTUNE.blinkFrame) / DODGE.safeFrames
+        const arrived = frame >= FORTUNE.blinkFrame
+        s.arc(x, y, -0.42, 0.64, 0.25, emerald, fade, 0, TAU, 1.82)
+        if (!reduced)
+          for (let i = 0; i < rainbow.length; i++) {
+            const length = arrived ? FORTUNE.blinkDistance * 0.5 : 0.37
+            s.arc(
+              x - length * facing,
+              y - 0.254,
+              -0.76,
+              length + 0.056 * i,
+              0.121,
+              rainbow[i],
+              0.856 * fade,
+              0.18,
+              PI - 0.36,
+              0.64,
+              true,
+            )
+          }
+        return
+      }
       for (let i = 0; i < 4; i++) {
         s.streak(
           x - facing * (0.71 + 0.19 * sin(7 * k + i)),
@@ -522,6 +679,7 @@ export class Effects {
     const forward = facing > 0 ? 0 : PI
     if (move.kind === 'burst') {
       if (f.id === 'frost') return this.frostBurst(f, move, active, weight, reduced)
+      if (f.id === 'leprechaun') return this.luckBurst(f, move, active, weight, reduced)
       const radius = move.reach
       const wind = frame / move.startup
       // The thin telegraph is the full damage radius, even with reduced VFX.
@@ -541,10 +699,12 @@ export class Effects {
       }
       return
     }
-    if (move.kind === 'present' || move.kind === 'shard' || move.kind === 'egg') {
-      const volley = action === 'ultimate'
+    if (isShot(move.kind)) {
+      const volley = action === 'ultimate' && move.kind === 'egg'
+      const coins = move.kind === 'coin'
       let power = active < 0 ? frame / move.startup : 0
       if (volley && active >= 0) power = (1 - (active % VOLLEY.interval) / VOLLEY.interval) * weight
+      if (coins && active >= 0) power = (1 - (active % BARRAGE.interval) / BARRAGE.interval) * weight
       const hand = x + 0.79 * facing
       if (power)
         this.glint(hand, y + (move.kind === 'shard' ? 0.38 : 0.16), power * (volley ? 0.8 : 0.45), glow, 0.94)
@@ -558,6 +718,10 @@ export class Effects {
           this.glint(x + r * cos(a), y + r * sin(a), 0.16, gold, weight)
         }
       }
+      if (coins && action === 'ultimate' && !reduced) {
+        for (let i = 0; i < rainbow.length; i++)
+          s.arc(x, y, -0.65, 1.5 + 0.091 * i, 0.169, rainbow[i], weight, 0.23, 2.68, 0.91, true)
+      }
       return
     }
     if (move.kind === 'charge') {
@@ -566,9 +730,31 @@ export class Effects {
         sleigh.visible = true
         sleigh.position.set(x, f.y, 0)
         sleigh.scale.set(facing * rise, rise, rise)
+      } else if (f.id === 'horseman' && action === 'ultimate') {
+        steed.update(f, active, clamp((frame + 1) / move.startup) * weight, reduced)
+        if (!reduced)
+          for (let i = 0; i < 9; i++) {
+            const t = (frame * 0.071 + i / 9) % 1
+            const u = x - facing * (0.83 + 2.25 * t),
+              v = f.y + 0.124 + 0.54 * t + 0.14 * sin(i * 4)
+            s.streak(u, v, -0.22, facing * 0.26, -0.223, 0.09, i % 2 ? mint : violet, (1 - t) * weight)
+          }
       }
       if (active < 0) return
-      s.arc(x, y, 0.76, move.reach * 0.93, 0.28, glow, 0.91 * weight, forward - 0.95, 1.9, 0.88, true)
+      const mounted = f.id === 'horseman' && action === 'ultimate'
+      s.arc(
+        x,
+        y,
+        mounted ? -0.62 : 0.76,
+        move.reach * 0.93,
+        0.28,
+        glow,
+        0.91 * weight,
+        forward - 0.95,
+        1.9,
+        0.88,
+        true,
+      )
       if (!reduced)
         for (let i = 0; i < 6; i++) {
           const length = 1.05 + 0.39 * sin(frame * 0.38 + i * 8)
@@ -579,7 +765,7 @@ export class Effects {
             length * facing,
             0,
             0.084,
-            i % 2 ? glow : white,
+            i % 2 ? glow : f.id === 'horseman' ? violet : white,
             0.82 * weight,
           )
         }
@@ -590,13 +776,13 @@ export class Effects {
         for (let side = -1; side <= 1; side += 2) {
           s.arc(x, y, 0.44, 0.97, 0.16, glow, 0.87 * weight, side > 0 ? -1.46 : 2.02, 2.58, 1.65, true)
         }
-        if (!reduced && (f.id === 'frost' || f.id === 'bunny')) {
+        if (!reduced && !santa && f.id !== 'krampus') {
           for (let i = 0; i < 7; i++) {
             const a = frame * 0.17 + (i * TAU) / 7
             const u = x + 0.84 * sin(a),
               v = y - 0.4 - i * 0.31
             if (f.id === 'frost') this.snowflake(u, v, -0.6, 0.21, a, weight)
-            else s.streak(u, v, -0.6, 0.18 * cos(a), 0.32, 0.095, i % 2 ? rose : gold, weight)
+            else s.streak(u, v, -0.6, 0.18 * cos(a), 0.32, 0.095, i % 2 ? secondary[f.id] : gold, weight)
           }
         }
       }
@@ -613,6 +799,13 @@ export class Effects {
     const width = heavy ? 0.39 : 0.242
     s.arc(x, y, 0.62, r, width, glow, 0.92 * fade, theta, -sweep, 0.79, true)
     s.arc(x, y, 0.62, r, 0.066, white, fade, theta, -sweep, 0.79, true)
+    if (!reduced && f.id === 'horseman') {
+      s.arc(x, y, 0.47, r - 0.096, 0.27, violet, 0.86 * fade, theta + 0.246 * facing, -sweep, 0.77, true)
+      for (let i = 0; i < 6; i++) {
+        const a = theta - (sweep * i) / 6
+        this.glint(x + r * cos(a), y + r * 0.79 * sin(a), 0.149 * fade, i % 2 ? amber : ember, fade)
+      }
+    }
     if (!reduced && heavy) {
       s.arc(
         x,
@@ -644,7 +837,33 @@ export class Effects {
       mesh.geometry = shape.geometry
       mesh.material = shape.material
       mesh.position.set(p.x, p.y, 0.51)
-      if (shard) mesh.rotation.set(time * 5, 0, Math.atan2(p.vy, p.vx), 'ZXY')
+      if (p.kind === 'coin') {
+        const trap = p.action === 'ultimate'
+        mesh.rotation.set(0.17, trap ? 0.48 * sin(time * 5) : time * 15 + i, 0.24, 'XYZ')
+        if (trap) {
+          mesh.position.y += 0.29 + (reduced ? 0 : 0.091 * sin(time * 6))
+          this.goldTrap(p, time, reduced)
+          continue
+        }
+      } else if (p.kind === 'pumpkin') {
+        mesh.rotation.set(0.14, direction * 0.24, 0.223 * sin(time * 8), 'XYZ')
+        if (!reduced)
+          for (let j = 0; j < 8; j++) {
+            const k = (time * 4 + j / 8) % 1
+            const x = p.x - direction * (0.18 + k * 0.97)
+            const y = p.y + 0.12 + (0.28 + 0.19 * sin(j * 5)) * k - p.vy * 0.078 * k
+            this.strokes.streak(
+              x,
+              y,
+              0.27,
+              -direction * (0.23 + 0.13 * cos(j)),
+              0.2,
+              0.141,
+              j % 2 ? gold : ember,
+              1 - k,
+            )
+          }
+      } else if (shard) mesh.rotation.set(time * 5, 0, Math.atan2(p.vy, p.vx), 'ZXY')
       else if (p.kind === 'egg')
         mesh.rotation.set(0.12, time * 3 + i, -time * 5.6 * direction + i * 0.97, 'ZXY')
       else mesh.rotation.set(0.19, time * 3, -time * 7 * direction, 'XYZ')

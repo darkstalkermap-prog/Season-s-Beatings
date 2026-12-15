@@ -11,22 +11,27 @@ import { Cpu } from './ai'
 import { Brawler } from './fighter'
 import type { Emit } from './fighter'
 import {
+  BARRAGE,
   FIGHTERS,
+  FORTUNE,
+  GOLD_TRAP,
   HZ,
   PROJECTILE_CAPACITY,
   SPECIAL_SHOTS,
   STAGES,
+  TERROR,
   THROW_DELAY,
   VOLLEY,
   isAttack,
+  isShot,
   landingY,
 } from './rules'
 import type { Attack, Stage } from './rules'
 
-type Shot = Projectile & { earlyEgg: boolean }
+type Shot = Projectile & { earlyShot: boolean; life: number }
 
 type Contact = {
-  earlyEgg?: boolean
+  earlyShot?: boolean
   action: Attack
   direction: number
   momentum: number
@@ -84,7 +89,9 @@ export class Match implements GameState {
     owner: 0,
     kind: 'present',
     action: 'special',
-    earlyEgg: false,
+    earlyShot: false,
+    arming: 0,
+    life: 0,
   }))
   readonly events: MatchEvent[] = []
   winner: number | null = null
@@ -203,11 +210,16 @@ export class Match implements GameState {
       return { action, direction: f.facing, momentum: 0, thrown: true }
     }
     if (f.connected || !f.active) return null
-    if (move.kind === 'present' || move.kind === 'egg' || move.kind === 'shard') {
-      const volley = action === 'ultimate'
-      const shot = volley ? (f.frame - move.startup) / VOLLEY.interval : 0
-      if (Number.isInteger(shot)) this.shoot(f, move.kind, volley, shot)
-      f.connected = !volley || shot >= VOLLEY.lifts.length - 1
+    if (isShot(move.kind)) {
+      if (action === 'ultimate' && move.kind === 'coin') {
+        f.connected = true
+        this.setTraps(f, target)
+      } else {
+        const volley = action === 'ultimate' ? VOLLEY : move.kind === 'coin' ? BARRAGE : null
+        const shot = volley ? (f.frame - move.startup) / volley.interval : 0
+        if (Number.isInteger(shot)) this.shoot(f, move.kind, action === 'ultimate', shot)
+        f.connected = !volley || shot >= volley.lifts.length - 1
+      }
       return null
     }
     if (target.action === 'ko' || target.invulnerable || target.held) return null
@@ -230,23 +242,77 @@ export class Match implements GameState {
     return { action, direction, momentum: Math.max(0, f.vx * direction), thrown: false }
   }
 
-  private shoot(f: Brawler, kind: ProjectileKind, volley: boolean, index: number) {
+  private shoot(f: Brawler, kind: ProjectileKind, ultimate: boolean, index: number) {
     const p = this.projectiles.find((shot) => !shot.active)
     if (!p) return
     const shot = SPECIAL_SHOTS[kind]
+    const volley = ultimate ? VOLLEY : kind === 'coin' ? BARRAGE : null
     p.active = true
     p.kind = kind
     p.owner = f.index
-    p.action = volley ? 'ultimate' : 'special'
-    p.earlyEgg = volley && index < VOLLEY.lifts.length - 1
+    p.action = ultimate ? 'ultimate' : 'special'
+    p.earlyShot = volley !== null && index < volley.lifts.length - 1
+    p.arming = p.life = 0
     p.x = f.x + f.facing * 0.8
     p.y = f.y + (kind === 'shard' ? 1.38 : 1.15)
-    p.vx = f.facing * (volley ? VOLLEY.speed : shot.speed)
-    p.vy = volley ? VOLLEY.lifts[index] : shot.lift
+    p.vx = f.facing * (ultimate ? VOLLEY.speed : shot.speed)
+    p.vy = volley ? volley.lifts[index] : shot.lift
+  }
+
+  // Place a triplet on the floors below the target and its escape routes.
+  // Fold the outer trap inward near a cliff so all three remain on the deck.
+  private setTraps(f: Brawler, target: Brawler) {
+    const edge = this.layout.edge - 0.2
+    const center = Math.max(-edge, Math.min(edge, target.x))
+    for (const offset of [-1, 0, 1]) {
+      const p = this.projectiles.find((shot) => !shot.active)
+      if (!p) return
+      let x = center + offset * GOLD_TRAP.spacing
+      if (Math.abs(x) > edge) x = center - offset * 2 * GOLD_TRAP.spacing
+      const floor = landingY(x, target.y, 0, false, this.layout) ?? 0
+      p.active = true
+      p.kind = 'coin'
+      p.owner = f.index
+      p.action = 'ultimate'
+      p.earlyShot = false
+      p.x = x
+      p.y = floor + 0.4
+      p.vx = p.vy = 0
+      // The first countdown tick occurs in the same step as placement.
+      p.arming = GOLD_TRAP.arming + 1
+      p.life = GOLD_TRAP.lifetime
+    }
+  }
+
+  private checkTrap(p: Shot, target: Brawler) {
+    if (p.arming && --p.arming) return
+    if (p.life === 0) {
+      p.active = false
+      return
+    }
+    p.life--
+    if (target.action === 'ko' || target.invulnerable || target.held || this.contacts[p.owner]) return
+    const source = this.fighters[p.owner]
+    const move = FIGHTERS[source.id].moves.ultimate
+    const dy = target.y - (p.y - 0.4)
+    if (Math.abs(target.x - p.x) > move.reach || dy < -0.25 || dy > move.height) return
+    this.emit('explode', p.owner, p.x, p.y)
+    this.contacts[p.owner] = {
+      action: 'ultimate',
+      direction: Math.sign(target.x - source.x) || source.facing,
+      momentum: 0,
+      thrown: false,
+    }
+    // A dodge can disarm the entire field. One cast can never chain into itself.
+    for (const other of this.projectiles) {
+      if (other.owner === p.owner && other.kind === 'coin' && other.action === 'ultimate')
+        other.active = false
+    }
   }
 
   private fly(p: Shot) {
     const target = this.fighters[1 - p.owner]
+    if (p.kind === 'coin' && p.action === 'ultimate') return this.checkTrap(p, target)
     const physics = p.action === 'ultimate' ? VOLLEY : SPECIAL_SHOTS[p.kind]
     p.vy -= physics.gravity / HZ
     p.x += p.vx / HZ
@@ -268,7 +334,7 @@ export class Match implements GameState {
           direction: Math.sign(p.vx),
           momentum: 0,
           thrown: false,
-          earlyEgg: p.earlyEgg,
+          earlyShot: p.earlyShot,
         }
       }
       p.active = false
@@ -282,6 +348,10 @@ export class Match implements GameState {
     const move = FIGHTERS[source.id].moves[action]
     const stats = FIGHTERS[target.id]
     if (target.evading) {
+      if (stats.passive === 'fortune' && !target.connected) {
+        target.fortune = Math.min(FORTUNE.max, target.fortune + 1)
+        target.connected = true
+      }
       gain(target, 10, this.emit)
       this.emit('dodge', target.index)
       return
@@ -304,17 +374,23 @@ export class Match implements GameState {
     }
     if (FIGHTERS[source.id].passive === 'frostbite' && !thrown) target.frostbite(action === 'ultimate')
     target.damage += move.damage
+    if (action === 'heavy' && source.fortune) {
+      target.damage += source.fortune * FORTUNE.damage
+      source.fortune = 0
+    }
     // Damage increases launch speed. Only melee swings inherit running momentum.
     const boost = action === 'light' || action === 'heavy' ? momentum * 0.09 : 0
     const scaling = Math.min(1.14, 0.72 + 0.0046 * target.damage)
     const speed = ((move.base + target.damage * move.growth + boost) * scaling) / stats.weight
-    // The early eggs stagger briefly. Leave a window to dodge before the finisher.
-    const launch = contact.earlyEgg ? speed * 0.25 : speed
+    if (FIGHTERS[source.id].passive === 'terror' && action !== 'special' && action !== 'ultimate')
+      source.buildTerror()
+    // The early shots stagger briefly. Leave a window to dodge before the finisher.
+    const launch = contact.earlyShot ? speed * 0.25 : speed * (1 + source.terror * TERROR.launch)
     target.vx = direction * launch * 1.12
     target.vy = launch * move.slope
     target.grounded = false
-    target.enter('hurt', contact.earlyEgg ? 4 : Math.min(32, move.stun + Math.floor(target.damage / 9)))
-    const smash = action === 'heavy' || (action === 'ultimate' && !contact.earlyEgg) || thrown || launch > 15
+    target.enter('hurt', contact.earlyShot ? 4 : Math.min(32, move.stun + Math.floor(target.damage / 9)))
+    const smash = action === 'heavy' || (action === 'ultimate' && !contact.earlyShot) || thrown || launch > 15
     this.freeze = Math.max(this.freeze, smash ? 5 : 3)
     this.emit(smash ? 'smash' : 'hit', target.index)
     source.streak = this.tick - source.lastHit < 120 ? Math.min(source.streak + 1, 3) : 0

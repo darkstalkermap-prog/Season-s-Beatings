@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Match } from '../src/sim/match'
-import { FIGHTERS, FROSTBITE, HZ, SPRING, STAGE, STAGES, VOLLEY } from '../src/sim/rules'
-import type { FighterId, Input, MatchEvent, MatchOptions } from '../src/types'
+import {
+  FIGHTERS,
+  FORTUNE,
+  FROSTBITE,
+  GOLD_TRAP,
+  HZ,
+  SPRING,
+  STAGE,
+  STAGES,
+  TERROR,
+  VOLLEY,
+} from '../src/sim/rules'
+import type { FighterId, Input, MatchEvent, MatchOptions, StageId } from '../src/types'
 
 const neutral: Input = {
   left: false,
@@ -163,8 +174,8 @@ test('Santa throws pooled presents with area damage, while Krampus rushes forwar
   assert.ok(!charge.projectiles.some((p) => p.active))
 })
 
-test('energy caps at 100 and both ultimates spend it, pierce guard and strike only once', () => {
-  for (const id of ['santa', 'krampus', 'frost'] as const) {
+test('energy caps at 100 and single-hit ultimates spend it, pierce guard and strike only once', () => {
+  for (const id of ['santa', 'krampus', 'frost', 'horseman', 'leprechaun'] as const) {
     const game = duel(id, id)
     const [source, target] = game.fighters
     source.energy = 99
@@ -229,7 +240,7 @@ test('simultaneous last-stock ring-outs give both players a sudden-death stock a
 
 test('seeded CPU reproduces command traces and all four difficulty levels can win', () => {
   for (const cpu of ['easy', 'normal', 'hard', 'expert'] as const) {
-    for (const id of ['santa', 'krampus', 'bunny', 'frost'] as const) {
+    for (const id of Object.keys(FIGHTERS) as FighterId[]) {
       const options: MatchOptions = { cpu, seed: 357, stocks: 1, fighters: [id, id] }
       const a = start(options)
       const b = start(options)
@@ -310,17 +321,24 @@ test('both fighters reach the high tier from spawn, descend to the wings and jum
 
 test('CPU can pursue a stationary opponent on each passable ledge and drop to the deck', () => {
   for (const cpu of ['easy', 'normal', 'hard', 'expert'] as const) {
-    for (const id of ['santa', 'krampus', 'bunny', 'frost'] as const) {
-      for (const stage of ['workshop', 'dungeon'] as const) {
+    for (const id of Object.keys(FIGHTERS) as FighterId[]) {
+      for (const stage of Object.keys(STAGES) as StageId[]) {
         for (const platform of STAGES[stage].platforms) {
           const game = start({ cpu, fighters: ['santa', id], seed: 123, stage })
           const [player, bot] = game.fighters
           player.x = (platform.left + platform.right) / 2
           player.y = platform.y
           const trace = play(game, HZ * 12)
-          assert.ok(trace.some((e) => e.player === 1 && e.type === 'jump'))
-          assert.ok(trace.some((e) => e.player === 0 && (e.type === 'hit' || e.type === 'smash')))
-          assert.ok(bot.stocks === 3)
+          const scenario = [id, cpu, stage, player.x, platform.left].join(' ')
+          assert.ok(
+            trace.some((e) => e.player === 1 && e.type === 'jump'),
+            scenario,
+          )
+          assert.ok(
+            trace.some((e) => e.player === 0 && (e.type === 'hit' || e.type === 'smash')),
+            scenario,
+          )
+          assert.ok(bot.stocks === 3, scenario)
         }
       }
     }
@@ -508,4 +526,153 @@ test('Absolute Zero reaches vertically across a platform, respects its boundary 
   play(evade, 40, {}, { dodge: true })
   assert.equal(evade.fighters[1].damage, 0)
   assert.equal(evade.fighters[1].slow, 0)
+})
+
+test('Frozen Kingdom has five reachable ledges and Wonderland has two broad mushroom platforms', () => {
+  for (const stage of ['kingdom', 'wonderland'] as const) {
+    assert.equal(STAGES[stage].platforms.length, stage === 'kingdom' ? 5 : 2)
+    for (const platform of STAGES[stage].platforms) {
+      const game = start({ stage })
+      const [player, foe] = game.fighters
+      player.x = (platform.left + platform.right) / 2
+      foe.x = player.x < 0 ? 11 : -11
+      play(game, 24, { jump: true })
+      play(game, 1)
+      play(game, 65, { jump: platform.y > 4 })
+      assert.ok(player.grounded)
+      assert.equal(player.y, platform.y)
+      play(game, 52, { down: true })
+      assert.equal(player.y, 0)
+    }
+  }
+})
+
+test('Flaming Pumpkin travels in an arc, Gold Coin Barrage fires three staggered shots', () => {
+  for (const id of ['horseman', 'leprechaun'] as const) {
+    const game = start({ stage: 'kingdom', fighters: [id, 'bunny'] })
+    play(game, 19, { special: true })
+    const active = game.projectiles.filter((p) => p.active)
+    const count = id === 'horseman' ? 1 : 3
+    assert.equal(active.length, count)
+    assert.ok(
+      active.every((p) => p.kind === (id === 'horseman' ? 'pumpkin' : 'coin') && p.action === 'special'),
+    )
+    assert.ok(active[count - 1].vy > 0)
+    const trace = play(game, 55)
+    assert.equal(trace.filter((e) => e.type === 'explode').length, count)
+    assert.equal(game.fighters[1].damage, count * FIGHTERS[id].moves.special.damage)
+    assert.ok(active.every((p) => !p.active))
+    assert.equal(game.fighters[0].terror, 0)
+  }
+})
+
+test('Midnight Terror rewards clean long-range slashes, improves launch and movement, then expires', () => {
+  const game = duel('horseman', 'krampus')
+  const [a, b] = game.fighters
+  const speeds: number[] = []
+  for (let i = 0; i < 5; i++) {
+    a.x = -1.45
+    b.x = 1.45
+    b.damage = 0
+    play(game, 7, { light: true }, { block: i === 0 })
+    assert.equal(a.terror, Math.min(i, TERROR.max))
+    if (i > 0) {
+      assert.equal(b.damage, FIGHTERS.horseman.moves.light.damage)
+      speeds.push(b.vx)
+    }
+    play(game, 36)
+  }
+  assert.ok(speeds[0] < speeds[1] && speeds[1] < speeds[2])
+  assert.equal(speeds[2], speeds[3])
+  play(game, 10, { left: true })
+  assert.ok(-a.vx > FIGHTERS.horseman.run)
+  play(game, TERROR.duration)
+  assert.equal(a.terror, 0)
+})
+
+test('Midnight Charge lunges on heavy and Midnight Ride crosses the stage without going over the edge', () => {
+  const heavy = start({ fighters: ['horseman', 'krampus'] })
+  heavy.fighters[0].x = 0
+  play(heavy, 24, { heavy: true })
+  assert.ok(heavy.fighters[0].x > 1.5)
+  assert.equal(heavy.fighters[1].damage, FIGHTERS.horseman.moves.heavy.damage)
+  const ride = start({ fighters: ['horseman', 'krampus'] })
+  const [a, b] = ride.fighters
+  a.x = -STAGE.edge + 0.05
+  b.x = STAGE.edge - 0.05
+  a.energy = 100
+  play(ride, 80, { ultimate: true })
+  assert.ok(a.x > STAGE.edge - 2 && a.x < STAGE.edge)
+  assert.equal(a.stocks, 3)
+  assert.equal(b.damage, FIGHTERS.horseman.moves.ultimate.damage)
+})
+
+test('Lucky Escape blinks through attacks, saving up to three bonuses for a clean Emerald Blast', () => {
+  const game = duel('leprechaun', 'santa')
+  const [a, b] = game.fighters
+  for (let i = 0; i < 5; i++) {
+    a.x = -0.7
+    b.x = 0.7
+    play(game, FORTUNE.blinkFrame, { dodge: true }, { light: i > 0 })
+    assert.equal(a.x, -0.7)
+    play(game, 1)
+    assert.ok(a.x > b.x)
+    play(game, 37)
+    assert.equal(a.damage, 0)
+    assert.equal(a.fortune, Math.min(i, FORTUNE.max))
+  }
+  a.x = -0.7
+  play(game, 40, { heavy: true }, { block: true })
+  assert.equal(a.fortune, FORTUNE.max)
+  const before = b.damage
+  play(game, 1)
+  play(game, 14, { heavy: true })
+  assert.equal(a.fortune, 0)
+  assert.equal(b.damage - before, FIGHTERS.leprechaun.moves.heavy.damage + FORTUNE.damage * FORTUNE.max)
+})
+
+test('Fool’s Fortune telegraphs three distinct in-bounds traps even at a cliff and fires only once', () => {
+  const game = start({ stage: 'kingdom', fighters: ['leprechaun', 'horseman'] })
+  const [a, b] = game.fighters
+  a.energy = 100
+  b.x = STAGE.edge - 0.1
+  play(game, 10, { ultimate: true })
+  const traps = game.projectiles.filter((p) => p.active)
+  assert.equal(new Set(traps.map((p) => p.x)).size, 3)
+  assert.ok(
+    traps.every(
+      (p) =>
+        p.kind === 'coin' &&
+        p.action === 'ultimate' &&
+        p.arming === GOLD_TRAP.arming &&
+        Math.abs(p.x) <= STAGE.edge,
+    ),
+  )
+  play(game, GOLD_TRAP.arming - 1)
+  assert.equal(b.damage, 0)
+  const restored = start({ stage: 'kingdom' })
+  restored.copyFrom(game)
+  const events = play(game, 1)
+  assert.equal(events.filter((e) => e.type === 'explode').length, 1)
+  assert.equal(b.damage, FIGHTERS.leprechaun.moves.ultimate.damage)
+  assert.ok(traps.every((p) => !p.active))
+  play(restored, 1)
+  assert.equal(game.checksum(), restored.checksum())
+})
+
+test('a timed dodge disarms the whole trap field, and jumping over it lets it expire', () => {
+  const evade = start({ fighters: ['leprechaun', 'horseman'] })
+  evade.fighters[0].energy = 100
+  play(evade, 23, { ultimate: true })
+  play(evade, 7, {}, { dodge: true })
+  assert.equal(evade.fighters[1].damage, 0)
+  assert.ok(evade.fighters[1].energy > 0)
+  assert.ok(!evade.projectiles.some((p) => p.active))
+  const jump = start({ fighters: ['leprechaun', 'horseman'] })
+  jump.fighters[0].energy = 100
+  play(jump, 10, { ultimate: true })
+  const events = play(jump, GOLD_TRAP.arming + GOLD_TRAP.lifetime + 1, {}, { jump: true, left: true })
+  assert.ok(!events.some((e) => e.type === 'explode'))
+  assert.ok(!jump.projectiles.some((p) => p.active))
+  assert.equal(jump.fighters[1].damage, 0)
 })

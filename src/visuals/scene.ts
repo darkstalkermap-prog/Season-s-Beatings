@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { createKingdom } from './kingdom'
+import { createWonderland } from './wonderland'
 import { createArena } from './arena'
 import { createDungeon } from './dungeon'
 import { createFighter } from './fighter'
@@ -28,8 +30,20 @@ function contactShadow() {
   return mesh
 }
 
-const markerHeight: Record<FighterId, number> = { santa: 2.92, krampus: 2.92, bunny: 3.29, frost: 3.13 }
-const arenas = { workshop: createArena, dungeon: createDungeon }
+const markerHeight: Record<FighterId, number> = {
+  santa: 2.92,
+  krampus: 2.92,
+  bunny: 3.29,
+  frost: 3.13,
+  horseman: 3.1,
+  leprechaun: 2.88,
+}
+const arenas = {
+  workshop: createArena,
+  dungeon: createDungeon,
+  kingdom: createKingdom,
+  wonderland: createWonderland,
+}
 type Scenery = ReturnType<typeof createArena>
 type Rig = ReturnType<typeof createFighter>
 
@@ -111,7 +125,7 @@ export class Stage {
     const model = this.models[fighter.id]!
     model.root.rotation.y = angle
     model.update(fighter, prefs.reduce ? 0 : time, false, true)
-    const y = close ? 2.04 : 1.47
+    const y = close ? (fighter.id === 'leprechaun' ? 1.81 : 2.04) : 1.47
     const distance = (close ? 3.55 : 5.75) * Math.max(1, 1 / this.camera.aspect)
     this.camera.position.set(0, y + distance * 0.085, distance)
     this.camera.lookAt(0, y, 0)

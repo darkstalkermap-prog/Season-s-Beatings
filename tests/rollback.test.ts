@@ -196,7 +196,8 @@ test('a diverging simulation fails its next periodic checkpoint instead of silen
 })
 
 function command(tick: number, side: number): Input {
-  if (tick > 620) return side === 0 ? { ...neutral, left: true } : neutral
+  // Jump over a stationary opponent if the fighters have crossed sides.
+  if (tick > 620) return side === 0 ? { ...neutral, left: true, jump: tick % 200 === 0 } : neutral
   const phase = tick % 131
   return {
     ...neutral,
@@ -216,13 +217,22 @@ function command(tick: number, side: number): Input {
 
 for (const options of [
   setup,
-  { ...setup, stage: 'workshop', fighters: ['santa', 'krampus'] } as MatchOptions,
-]) {
+  { ...setup, stage: 'workshop', fighters: ['santa', 'krampus'] },
+  { ...setup, stage: 'kingdom', fighters: ['horseman', 'leprechaun'] },
+  { ...setup, stage: 'wonderland', fighters: ['leprechaun', 'horseman'] },
+] satisfies MatchOptions[]) {
   test(
     'ordered latency, frame bursts and a suspended peer converge exactly with offline play in ' +
       options.stage,
     () => {
-      const reference = new Match(options)
+      const startCharged = options.stage === 'kingdom' || options.stage === 'wonderland'
+      function createMatch() {
+        const match = new Match(options)
+        // Exercise Midnight Ride and delayed gold traps inside the initial prediction window.
+        if (startCharged) for (const fighter of match.fighters) fighter.energy = 100
+        return match
+      }
+      const reference = createMatch()
       const events: MatchEvent[] = []
       while (reference.winner === null && reference.tick < 2000) {
         const t = reference.tick + 1
@@ -230,6 +240,11 @@ for (const options of [
         events.push(...reference.events)
       }
       assert.notEqual(reference.winner, null)
+      if (startCharged) {
+        for (const side of [0, 1]) {
+          assert.ok(events.some((event) => event.type === 'ultimate' && event.player === side))
+        }
+      }
       type Packet = { time: number; body: unknown }
       const queues: Packet[][] = [[], []]
       const released: MatchEvent[][] = [[], []]
@@ -237,7 +252,7 @@ for (const options of [
       let clock = 0
       const peers = ([0, 1] as const).map(
         (side) =>
-          new Rollback(new Match(options), side, (body) => {
+          new Rollback(createMatch(), side, (body) => {
             const q = queues[1 - side]
             const delay = 1 + ((clock * 7 + side * 5) % 11)
             q.push({

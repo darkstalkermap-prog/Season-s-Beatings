@@ -4,7 +4,7 @@
 
 **Every holiday has a score to settle.** A Slop Game Studios browser fighting game.
 
-**v0.5.0** adds **Settings → Controls** for keyboard, mouse, gamepad and touch. Play any of four fighters in Santa’s Workshop or Krampus’s Dungeon. Solo and shared-device play still work offline. No account required.
+**v0.6.0** brings the roster to six with **Headless Horseman** and **Leprechaun**. Santa and Krampus have new 3D sculpts. All four arenas, including **Frozen Kingdom** and **Easter Wonderland**, are available in solo, local and private online play. Use **Settings → Controls** to adjust your keyboard, mouse, controller and touch layout. No account required.
 
 [![The host and guest choosing their fighters in a private lobby](docs/online.jpg)](https://darkstalkermap-prog.github.io/Season-s-Beatings/)
 
@@ -28,11 +28,18 @@ Open the standalone release file `Seasons-Beatings.html` in a browser with WebGL
 
 1. Choose **Play** for a CPU opponent or **Local Versus** for two players on the same device. The studio name opens credits.
 2. Select a portrait for **P1**. Use **CPU** or **P2** beneath a portrait to pick your rival. Choosing a fighter already on the other side swaps the two.
-3. Select **Santa’s Workshop** or **Krampus’s Dungeon**, set one to five lives and choose the CPU difficulty in solo play. Press **Fight!**
+3. Choose one of the four arenas, set one to five lives and choose the CPU difficulty in solo play. Press **Fight!**
 4. Build up your rival’s damage, then launch them past the arena boundaries. A ring-out costs one life. Steer back, double jump and use rising recovery to get back on stage. Last fighter standing wins.
 5. Esc or Start pauses a fight. Losing focus also pauses play. After the match, rematch, change fighters or return to the menu.
 
-[Santa’s Workshop](docs/workshop.jpg) has four ledges in two tiers. In [Krampus’s Dungeon](docs/dungeon.jpg), fight for the high central ledge above two lower platforms. Hold down while falling to pass through. Under **Settings → Camera**, choose **Follow fighters** (default) for a closer view or **Full stage** to keep the whole deck in view.
+## Arenas
+
+| [Jack Frost’s Frozen Kingdom](docs/kingdom.jpg) | [Easter Bunny’s Easter Wonderland](docs/wonderland.jpg) |
+| --- | --- |
+| [![The snowflake bridge, castle and aurora](docs/kingdom.jpg)](docs/kingdom.jpg) | [![Spring village with painted eggs, flowers and mushroom ledges](docs/wonderland.jpg)](docs/wonderland.jpg) |
+| Five ice platforms offer three routes up from the deck. Watch for rivals dropping from the high pair. | Two broad mushroom caps leave a wide central opening. Use the space underneath to dodge high attacks. |
+
+[Santa’s Workshop](docs/workshop.jpg) has four ledges in two tiers. In [Krampus’s Dungeon](docs/dungeon.jpg), fight for the high central ledge above two lower platforms. Hold down while falling to pass through platforms. Under **Settings → Camera**, choose **Follow fighters** (default) for a closer view or **Full stage** to keep the whole deck in view.
 
 ## Fighters
 
@@ -42,13 +49,19 @@ Open the standalone release file `Seasons-Beatings.html` in a browser with WebGL
 | Krampus | Close the gap with Infernal Charge, grab from farther away and chain hits for bonus energy. | Chains of Punishment strikes nearby rivals. |
 | Easter Bunny | Keep moving to build speed. Jump high and toss explosive eggs, but watch out for knockback. | Eggpocalypse launches five eggs in a volley. |
 | Jack Frost | Fire straight ice shards and slow your rival with repeated ice hits. | Absolute Zero unleashes a chilling burst around Jack. |
+| Headless Horseman | Lob a Flaming Pumpkin. Land close hits to build up to three temporary speed and launch bonuses. | Midnight Ride summons a spectral horse to charge across the arena. |
+| Leprechaun | Throw three coins or blink past attacks. Each successful dodge adds two damage to your next heavy hit, up to six. | Fool’s Fortune plants three gold traps. Jump to avoid them. Dodging through one disarms all three. |
 
 ### See the models up close
 
-Open the **cube icon** on any fighter card. Drag the fighter or use left and right to turn the model, then choose **Close-up** to compare it with the portrait. Press Esc or B / ○ to return to your picks.
+Select the **cube icon** on a fighter card in Play or Local Versus. Drag the fighter or use left and right to turn the model, then choose **Close-up** to compare it with the portrait. Press Esc or B / ○ to return to your picks.
 
-| [Easter Bunny](docs/bunny.jpg) | [Jack Frost](docs/frost.jpg) |
+| [Santa Claus](docs/santa.jpg) | [Krampus](docs/krampus.jpg) |
 | --- | --- |
+| [![Santa with his candy cane and embroidered coat](docs/santa.jpg)](docs/santa.jpg) | [![Krampus with curved horns and chained bells](docs/krampus.jpg)](docs/krampus.jpg) |
+| [Headless Horseman](docs/horseman.jpg) | [Leprechaun](docs/leprechaun.jpg) |
+| [![Headless Horseman with a glowing carved pumpkin](docs/horseman.jpg)](docs/horseman.jpg) | [![Leprechaun holding a shamrock coin](docs/leprechaun.jpg)](docs/leprechaun.jpg) |
+| [Easter Bunny](docs/bunny.jpg) | [Jack Frost](docs/frost.jpg) |
 | [![Easter Bunny holding a painted egg beside his portrait](docs/bunny.jpg)](docs/bunny.jpg) | [![Jack Frost casting an ice spell beside his portrait](docs/frost.jpg)](docs/frost.jpg) |
 
 ## Controls
