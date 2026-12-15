@@ -1,0 +1,30 @@
+{
+  "name": "seasons-beatings",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "tsx --test tests/*.test.ts",
+    "test:browser": "npm run build && node scripts/standalone.mjs && playwright test",
+    "standalone": "tsc --noEmit && node scripts/standalone.mjs",
+    "pages": "npm run standalone && node -e \"require('node:fs').copyFileSync('release/Seasons-Beatings.html', 'index.html')\""
+  },
+  "dependencies": {
+    "@fontsource/bangers": "^5.3.1",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.19.5",
+    "@types/three": "^0.180.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "5.9",
+    "vite": "^7.3.8"
+  }
+}

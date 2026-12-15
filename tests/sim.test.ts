@@ -1,0 +1,289 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Match } from '../src/sim/match'
+import { FIGHTERS, HZ, STAGE } from '../src/sim/rules'
+import type { FighterId, Input, MatchEvent, MatchOptions } from '../src/types'
+
+const neutral: Input = {
+  left: false,
+  right: false,
+  jump: false,
+  down: false,
+  light: false,
+  special: false,
+  heavy: false,
+  grab: false,
+  dodge: false,
+  block: false,
+  ultimate: false,
+}
+
+function play(game: Match, frames: number, p1: Partial<Input> = {}, p2: Partial<Input> = {}) {
+  const inputs: [Input, Input] = [
+    { ...neutral, ...p1 },
+    { ...neutral, ...p2 },
+  ]
+  const events: MatchEvent[] = []
+  for (let i = 0; i < frames; i++) {
+    game.step(inputs)
+    events.push(...game.events)
+  }
+  return events
+}
+
+function start(options: Partial<MatchOptions> = {}) {
+  return new Match({ fighters: ['santa', 'krampus'], stocks: 3, cpu: null, ...options })
+}
+
+function duel(first: FighterId = 'santa', second: FighterId = 'krampus') {
+  const game = start({ fighters: [first, second] })
+  game.fighters[0].x = -0.7
+  game.fighters[1].x = 0.7
+  return game
+}
+
+test('jump through a platform from below, land, drop through and run back across the deck', () => {
+  const game = start()
+  const [santa] = game.fighters
+  const events = play(game, 48, { jump: true })
+  assert.deepEqual(
+    events.map((e) => e.type),
+    ['jump', 'land'],
+  )
+  assert.equal(santa.y, STAGE.platforms[0].y)
+  assert.ok(santa.grounded)
+  play(game, 30, { down: true })
+  assert.equal(santa.y, 0)
+  assert.equal(santa.action, 'crouch')
+  play(game, 30, { right: true })
+  assert.ok(santa.x > -2)
+  assert.equal(santa.action, 'run')
+})
+
+test('one air jump and one rising special until landing; steering restores the ledge', () => {
+  const game = start()
+  const [santa] = game.fighters
+  santa.x = 0
+  play(game, 15, { jump: true })
+  play(game, 1)
+  const double = play(game, 12, { jump: true })
+  assert.equal(double[0].type, 'jump')
+  play(game, 1)
+  assert.equal(play(game, 3, { jump: true }).length, 0)
+  assert.equal(play(game, 1, { jump: true, special: true })[0].type, 'recovery')
+  assert.equal(santa.recovery, false)
+  play(game, 100)
+  assert.ok(santa.grounded && santa.doubleJump && santa.recovery)
+  santa.x = -STAGE.edge - 0.1
+  santa.y = -0.4
+  santa.grounded = false
+  play(game, 1, { right: true })
+  assert.equal(santa.y, 0)
+  assert.ok(santa.grounded)
+})
+
+test('startup, one hit per swing, hit freeze and buffered follow-up', () => {
+  const game = duel()
+  const [santa, target] = game.fighters
+  const move = FIGHTERS.santa.moves.light
+  play(game, move.startup, { light: true })
+  assert.equal(target.damage, 0)
+  assert.equal(play(game, 1)[0].type, 'hit')
+  assert.equal(target.damage, move.damage)
+  const x = target.x
+  play(game, 3)
+  assert.equal(target.x, x)
+  play(game, move.active + move.recovery - 3)
+  assert.equal(target.damage, move.damage)
+  play(game, 1, { heavy: true })
+  assert.equal(santa.action, 'light')
+  play(game, 2)
+  assert.equal(santa.action, 'heavy')
+  assert.equal(santa.frame, 0)
+})
+
+test('both attacks land on the same tick in a mirror match', () => {
+  const game = duel('santa', 'santa')
+  const [a, b] = game.fighters
+  const events = play(game, 10, { light: true }, { light: true })
+  assert.equal(events.filter((e) => e.type === 'hit').length, 2)
+  assert.ok(a.damage > 0 && a.damage === b.damage)
+  assert.equal(a.vx, -b.vx)
+  assert.equal(a.vy, b.vy)
+})
+
+test('heavy launch scales with damage, while Santa has higher launch resistance', () => {
+  function speed(target: FighterId, damage: number) {
+    const game = duel('santa', target)
+    game.fighters[1].damage = damage
+    play(game, 14, { heavy: true })
+    return game.fighters[1].vx
+  }
+  assert.ok(speed('krampus', 95) > 2 * speed('krampus', 0))
+  assert.ok(speed('santa', 50) < speed('krampus', 50))
+})
+
+test('guard reduces damage and builds meter; dodge avoids damage; grabs beat guard and throw', () => {
+  const guard = duel()
+  const events = play(guard, 15, { light: true }, { block: true })
+  const target = guard.fighters[1]
+  assert.ok(events.some((e) => e.type === 'block'))
+  assert.ok(target.damage > 0 && target.damage < FIGHTERS.santa.moves.light.damage)
+  assert.ok(target.energy > 0)
+  const dodge = duel()
+  play(dodge, 12, { light: true }, { dodge: true })
+  assert.equal(dodge.fighters[1].damage, 0)
+  assert.ok(dodge.fighters[1].energy > 0)
+  const grab = duel('krampus', 'santa')
+  const victim = grab.fighters[1]
+  play(grab, 9, { grab: true }, { block: true })
+  assert.ok(victim.held)
+  play(grab, 9, {}, { block: true })
+  assert.equal(victim.damage, FIGHTERS.krampus.moves.grab.damage)
+  assert.ok(!victim.held && victim.vx > 0 && victim.vy > 0)
+})
+
+test('Santa throws pooled presents with area damage, while Krampus rushes forward', () => {
+  const game = start()
+  const first = game.projectiles[0]
+  play(game, 18, { special: true })
+  assert.ok(first.active && first.vx > 0 && first.vy > 0)
+  const events = play(game, 35)
+  assert.equal(events.filter((e) => e.type === 'explode').length, 1)
+  assert.equal(game.fighters[1].damage, FIGHTERS.santa.moves.special.damage)
+  assert.equal(first.active, false)
+  play(game, 12, { special: true })
+  assert.ok(first === game.projectiles[0] && first.active)
+  const charge = start()
+  charge.fighters[0].x = 0
+  play(charge, 27, {}, { special: true })
+  assert.ok(charge.fighters[1].x < 2)
+  assert.equal(charge.fighters[0].damage, FIGHTERS.krampus.moves.special.damage)
+  assert.ok(!charge.projectiles.some((p) => p.active))
+})
+
+test('energy caps at 100 and both ultimates spend it, pierce guard and strike only once', () => {
+  for (const id of ['santa', 'krampus'] as const) {
+    const game = duel(id, id)
+    const [source, target] = game.fighters
+    source.energy = 99
+    play(game, 1, { ultimate: true })
+    assert.equal(source.action, 'idle')
+    play(game, 8)
+    play(game, 1, { light: true })
+    const events = play(game, 29)
+    assert.equal(events.filter((e) => e.type === 'ready').length, 1)
+    assert.equal(source.energy, 100)
+    const damage = target.damage
+    play(game, 70, { ultimate: true }, { block: true })
+    assert.equal(source.energy, 0)
+    assert.equal(target.damage, damage + FIGHTERS[id].moves.ultimate.damage)
+    assert.ok(Math.abs(source.x) <= STAGE.edge)
+  }
+})
+
+test('KO costs a stock, respawn resets damage and protects until the first attack', () => {
+  const game = start()
+  const [santa, foe] = game.fighters
+  santa.damage = 82
+  const events = play(game, 128, { left: true })
+  assert.ok(events.some((e) => e.type === 'ko'))
+  assert.ok(events.some((e) => e.type === 'respawn'))
+  assert.equal(santa.stocks, 2)
+  assert.equal(santa.damage, 0)
+  assert.ok(santa.invulnerable > 0)
+  play(game, 30)
+  foe.x = santa.x + 1.5
+  play(game, 15, {}, { light: true })
+  assert.equal(santa.damage, 0)
+  play(game, 1, { light: true })
+  assert.equal(santa.invulnerable, 0)
+})
+
+test('a high-damage smash wins and further ticks cannot change results', () => {
+  const game = start({ stocks: 1 })
+  game.fighters[0].x = 0
+  game.fighters[1].x = 1.5
+  game.fighters[1].damage = 110
+  play(game, 90, { heavy: true })
+  assert.equal(game.winner, 0)
+  const tick = game.tick
+  play(game, 60, { left: true }, { jump: true })
+  assert.equal(game.tick, tick)
+  assert.equal(game.fighters[1].stocks, 0)
+  assert.equal(game.events.length, 0)
+})
+
+test('simultaneous last-stock ring-outs give both players a sudden-death stock at 100%', () => {
+  const game = start({ stocks: 1 })
+  game.fighters[0].x = -16
+  game.fighters[1].x = 16
+  play(game, 60)
+  assert.equal(game.winner, null)
+  for (const fighter of game.fighters) {
+    assert.equal(fighter.stocks, 1)
+    assert.equal(fighter.damage, 100)
+  }
+})
+
+test('seeded CPU reproduces command traces and all four difficulty levels can win', () => {
+  for (const cpu of ['easy', 'normal', 'hard', 'expert'] as const) {
+    for (const id of ['santa', 'krampus'] as const) {
+      const options: MatchOptions = { cpu, seed: 357, stocks: 1, fighters: [id, id] }
+      const a = start(options)
+      const b = start(options)
+      const trace = play(a, HZ * 60)
+      assert.equal(a.winner, 1)
+      assert.ok(trace.some((e) => e.type === 'hit' || e.type === 'smash'))
+      assert.deepEqual(trace, play(b, HZ * 60))
+      assert.equal(a.tick, b.tick)
+      assert.deepEqual(a.fighters, b.fighters)
+    }
+  }
+})
+
+test('body separation keeps grounded fighters on the upper platform at either edge', () => {
+  for (const platform of STAGE.platforms) {
+    for (const edge of [platform.left, platform.right]) {
+      const game = start()
+      for (const f of game.fighters) {
+        f.x = edge
+        f.y = platform.y
+      }
+      play(game, 1)
+      const [a, b] = game.fighters
+      assert.ok(a.x >= platform.left && b.x <= platform.right)
+      assert.ok(Math.abs(b.x - a.x) > 1)
+      play(game, 3)
+      assert.ok(a.grounded && b.grounded)
+    }
+  }
+})
+
+test('an air dodge pauses the fall only once and an offstage jump-special can save a stock', () => {
+  const game = start()
+  const [santa] = game.fighters
+  santa.x = -10.2
+  santa.y = -2
+  santa.grounded = false
+  santa.doubleJump = false
+  const events = play(game, 1, { right: true, jump: true, special: true })
+  assert.equal(events[0].type, 'recovery')
+  play(game, 35, { right: true })
+  play(game, 1, { dodge: true, right: true })
+  assert.equal(santa.action, 'dodge')
+  assert.equal(santa.vy, 0)
+  play(game, 80)
+  assert.equal(santa.stocks, 3)
+  assert.ok(santa.grounded)
+
+  santa.x = -3
+  santa.y = 7
+  santa.grounded = false
+  play(game, 1, { dodge: true, right: true })
+  play(game, 40)
+  assert.ok(!santa.grounded && santa.vy < 0)
+  // The ordinary dodge cooldown has expired but this fighter hasn't landed yet.
+  assert.ok(!play(game, 1, { dodge: true }).some((e) => e.type === 'dodge'))
+  assert.ok(santa.vy < 0)
+})

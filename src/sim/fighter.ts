@@ -1,0 +1,248 @@
+import type { Action, Fighter, FighterId, Input, SoundName } from '../types'
+import { DODGE, FIGHTERS, GRAVITY, HZ, MAX_FALL, STAGE, isAttack, landingY } from './rules'
+import type { Attack } from './rules'
+
+export type Emit = (type: SoundName, player: number, x?: number, y?: number) => void
+
+const BUFFER = 6
+const BUTTONS = ['down', 'jump', 'light', 'special', 'heavy', 'dodge', 'grab', 'ultimate'] as const
+
+function approach(value: number, goal: number, accel: number) {
+  return value + Math.max(-accel / HZ, Math.min(accel / HZ, goal - value))
+}
+
+export class Brawler implements Fighter {
+  id: FighterId
+  index: number
+  x: number
+  y = 0
+  vx = 0
+  vy = 0
+  facing: 1 | -1
+  action: Action = 'idle'
+  frame = 0
+  duration = 0
+  grounded = true
+  damage = 0
+  stocks: number
+  energy = 0
+  invulnerable = 0
+
+  doubleJump = true
+  recovery = true
+  held = false
+  throwFrame = 0
+  connected = false
+  spawnDamage = 0
+  lastHit = -120
+  streak = 0
+
+  private coyote = 0
+  private drop = 0
+  private dodgeWait = 0
+  private airDodge = true
+  private previous = 0
+  private buffer = { down: 0, jump: 0, light: 0, special: 0, heavy: 0, dodge: 0, grab: 0, ultimate: 0 }
+  private steer = 0
+  private block = false
+  private down = false
+  private jumping = false
+
+  constructor(id: FighterId, index: number, stocks: number) {
+    this.id = id
+    this.index = index
+    this.facing = index === 0 ? 1 : -1
+    this.x = -4.4 * this.facing
+    this.stocks = stocks
+  }
+
+  // Buffer presses across brief hit freezes and the end of recovery. Only light repeats.
+  read(input: Input) {
+    this.steer = Number(input.right) - Number(input.left)
+    this.block = input.block
+    this.down = input.down
+    this.jumping = input.jump
+    let mask = 0
+    for (let i = 0; i < BUTTONS.length; i++) {
+      const key = BUTTONS[i]
+      if (input[key]) {
+        mask |= 1 << i
+        if (!(this.previous & (1 << i)) || key === 'light') this.buffer[key] = BUFFER
+      }
+    }
+    this.previous = mask
+  }
+
+  enter(action: Action, duration = 0) {
+    this.action = action
+    this.frame = 0
+    this.duration = duration
+    this.connected = false
+    this.throwFrame = 0
+  }
+
+  get evading() {
+    return this.action === 'dodge' && this.frame < DODGE.safeFrames
+  }
+
+  get move() {
+    return isAttack(this.action) ? FIGHTERS[this.id].moves[this.action] : null
+  }
+
+  get active() {
+    const move = this.move
+    return move && this.frame >= move.startup && this.frame < move.startup + move.active
+  }
+
+  private launch(vy: number) {
+    this.coyote = 0
+    this.grounded = false
+    this.vy = vy
+    this.buffer.jump = 0
+  }
+
+  private attack(action: Attack, emit: Emit) {
+    const move = FIGHTERS[this.id].moves[action]
+    this.enter(action, move.startup + move.active + move.recovery)
+    this.buffer[action === 'recovery' ? 'special' : action] = 0
+    this.invulnerable = 0
+    if (action === 'ultimate') {
+      this.energy = 0
+      this.vx = 0
+    }
+    if (action === 'recovery') {
+      this.launch(16.5)
+      this.recovery = false
+      this.vx = this.facing * 6
+    }
+    emit(action, this.index)
+  }
+
+  private chooseAction(inputDirection: number, emit: Emit) {
+    const b = this.buffer
+    if (inputDirection) this.facing = inputDirection > 0 ? 1 : -1
+    if (b.ultimate && this.energy === 100) return this.attack('ultimate', emit)
+    if (b.dodge && !this.dodgeWait && (this.grounded || this.airDodge)) {
+      b.dodge = 0
+      this.dodgeWait = DODGE.cooldown
+      if (!this.grounded) this.airDodge = false
+      this.vx = this.facing * 12.5
+      this.vy = 0
+      this.enter('dodge', DODGE.duration)
+      emit('dodge', this.index)
+      return
+    }
+    if (b.special && (this.jumping || b.jump) && this.recovery) return this.attack('recovery', emit)
+    if (b.jump && (this.grounded || this.coyote || this.doubleJump)) {
+      if (!this.grounded && !this.coyote) this.doubleJump = false
+      this.launch(FIGHTERS[this.id].jump)
+      emit('jump', this.index)
+    } else if (b.down && this.grounded && this.y > 0) {
+      this.drop = 8
+      this.grounded = false
+      this.vy = -4
+      this.coyote = 0
+      b.down = 0
+    }
+    if (b.grab) return this.attack('grab', emit)
+    if (b.special) return this.attack('special', emit)
+    if (b.heavy) return this.attack('heavy', emit)
+    if (b.light) return this.attack('light', emit)
+    const next = !this.grounded
+      ? this.vy > 0
+        ? 'jump'
+        : 'fall'
+      : this.block
+        ? 'block'
+        : this.down
+          ? 'crouch'
+          : inputDirection
+            ? 'run'
+            : 'idle'
+    if (next !== this.action) this.enter(next)
+  }
+
+  advance(emit: Emit) {
+    if (this.held) return
+    if (this.invulnerable) this.invulnerable--
+    if (this.drop) this.drop--
+    if (this.coyote) this.coyote--
+    if (this.dodgeWait) this.dodgeWait--
+    this.frame++
+    if (this.duration && this.frame >= this.duration) {
+      if (this.action === 'ko') {
+        this.x = this.index === 0 ? -1.4 : 1.4
+        this.y = 4.5
+        this.facing = this.index === 0 ? 1 : -1
+        this.damage = this.spawnDamage
+        this.spawnDamage = 0
+        this.invulnerable = 90
+        this.grounded = false
+        this.dodgeWait = 0
+        this.doubleJump = this.recovery = this.airDodge = true
+        for (const key of BUTTONS) this.buffer[key] = 0
+        emit('respawn', this.index)
+      }
+      this.enter('idle')
+    }
+    if (!this.duration) this.chooseAction(this.steer, emit)
+    for (const key of BUTTONS) if (this.buffer[key]) this.buffer[key]--
+    if (this.action !== 'ko') this.moveBody(emit)
+  }
+
+  private moveBody(emit: Emit) {
+    const stats = FIGHTERS[this.id]
+    const move = this.move
+    const charge = move?.kind === 'charge'
+    const rushing = charge && this.active && (!this.connected || this.action === 'ultimate')
+    const sliding = this.action === 'dodge' && this.frame < DODGE.safeFrames
+    if (rushing) {
+      this.vx = this.facing * move.speed
+    } else if (sliding) {
+      this.vx = this.facing * 12.5
+    } else if (this.action === 'hurt') {
+      this.vx = approach(this.vx, 0, 4)
+    } else if (charge && this.frame >= move.startup) {
+      this.vx = 0
+    } else if (this.action === 'dodge') {
+      this.vx = approach(this.vx, 0, 90)
+    } else if (this.action === 'block' || this.action === 'crouch' || this.throwFrame) {
+      this.vx = approach(this.vx, 0, 52)
+    } else if (move && this.action !== 'recovery') {
+      this.vx = approach(this.vx, 0, this.grounded ? 26 : 8)
+    } else {
+      this.vx = approach(this.vx, this.steer * stats.run, this.grounded ? 80 : this.steer ? 34 : 18)
+    }
+    const safe = Math.abs(this.x) <= STAGE.edge && this.y >= 0
+    this.x += this.vx / HZ
+    if (safe && (charge || this.action === 'dodge') && Math.abs(this.x) > STAGE.edge - 0.1) {
+      this.x = Math.sign(this.x) * (STAGE.edge - 0.1)
+      this.vx = 0
+    }
+    if (sliding || rushing || this.action === 'ultimate') this.vy = 0
+    else this.vy = Math.max(this.vy - GRAVITY / HZ, -MAX_FALL)
+    const nextY = this.y + this.vy / HZ
+    const land = landingY(this.x, this.y, nextY, this.drop > 0)
+    // Pull up over a near miss when steering into the ledge, outside hitstun.
+    const ledge =
+      this.action !== 'hurt' &&
+      this.steer * this.x < 0 &&
+      this.y < 0 &&
+      this.y > -1.1 &&
+      this.vy < 0 &&
+      Math.abs(this.x) <= STAGE.edge + 0.22
+    if (land !== null || ledge) {
+      if (!this.grounded && this.vy < -4) emit('land', this.index, this.x, land ?? 0)
+      if (ledge) this.x = Math.sign(this.x) * Math.min(Math.abs(this.x), STAGE.edge - 0.1)
+      this.y = land ?? 0
+      this.vy = 0
+      this.grounded = true
+      this.doubleJump = this.recovery = this.airDodge = true
+      if (this.action === 'jump' || this.action === 'fall') this.enter('idle')
+    } else {
+      if (this.grounded) this.coyote = 5
+      this.grounded = false
+      this.y = nextY
+    }
+  }
+}
