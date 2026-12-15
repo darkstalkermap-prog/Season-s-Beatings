@@ -63,6 +63,14 @@ export class Brawler implements Fighter {
     this.stocks = stocks
   }
 
+  // The command buffer is the only nested mutable field. All other fields are
+  // scalars or refer to an immutable stage layout shared by the replicas.
+  copyFrom(source: Brawler) {
+    const buffer = this.buffer
+    Object.assign(this, source)
+    this.buffer = Object.assign(buffer, source.buffer)
+  }
+
   // Buffer presses across brief hit freezes and the end of recovery. Only light repeats.
   read(input: Input) {
     this.steer = Number(input.right) - Number(input.left)

@@ -1,0 +1,237 @@
+/* Keep all four actions beside the title art. */
+.home .tag {
+  margin-bottom: 1.35em;
+}
+.home .menu {
+  gap: min(1.25em, 1.7dvh);
+}
+.home [data-action='online']::before {
+  background: linear-gradient(170deg, #176592, #124174 56%, #092750);
+}
+.home .banner > span > .i-globe {
+  color: #8ff4ff;
+}
+.pairing {
+  width: min(94vw, 31rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.95em;
+  padding: 2.15em 2.25em 1.5em;
+  margin: 2em auto;
+  background:
+    radial-gradient(ellipse at 50% 0%, #264d8d, transparent 65%), linear-gradient(170deg, #102e57, #0a1733);
+  box-shadow:
+    inset 0 1px #a0d7ff,
+    0 1em 3em #020c2588;
+}
+.pairing .tag {
+  font-size: 1.1em;
+  letter-spacing: 0.08em;
+}
+.pairing .tag span {
+  color: var(--gold);
+}
+.pairing h1 {
+  font-size: clamp(32px, 3.45em, 9vw);
+  margin: -0.15em 0 0.15em;
+}
+.pairing .banner {
+  font-size: 1.65rem;
+  width: 98%;
+  min-height: 2em;
+}
+.pairing .or {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  font: 800 1em var(--type);
+  color: #b4d7ff;
+  text-transform: uppercase;
+}
+.or:before,
+.or:after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: #84b0de61;
+}
+.room-entry,
+.share {
+  width: 100%;
+}
+.room-entry {
+  display: grid;
+  gap: 0.45em;
+  font-weight: 800;
+}
+.pairing input {
+  width: 100%;
+  min-width: 0;
+  background: #050f24c2;
+  border: 1px solid #5e8bc6;
+  border-radius: 0.4em;
+  padding: 0.7em 0.8em;
+  user-select: text;
+  -webkit-user-select: text;
+  font-size: max(16px, 1em);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.pairing input::placeholder {
+  color: #adbfdf;
+}
+.pairing .privacy {
+  padding-top: 1em;
+  border-top: 1px solid #87a9d055;
+  font-size: max(12px, 0.85em);
+  color: #c2d9fa;
+}
+.pairing .room-error {
+  border: 1px solid #ffb49255;
+  background: #400f24b8;
+  color: #ffdcbe;
+  padding: 0.6em 1em;
+  border-radius: 0.5em;
+}
+.secret {
+  font: 800 2.45em var(--type);
+  letter-spacing: 0.06em;
+  user-select: text;
+  -webkit-user-select: text;
+  color: var(--gold);
+}
+.share {
+  display: flex;
+  gap: 0.55em;
+}
+.share input {
+  text-align: left;
+  font-weight: 600;
+}
+.share button {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 800;
+  color: #172243;
+  background: linear-gradient(#ffed86, #ffc33a);
+  padding: 0.75em 1em;
+  border-radius: 0.5em;
+  white-space: nowrap;
+}
+.share button:hover {
+  filter: brightness(1.1);
+}
+.waiting {
+  font: 800 1.35rem var(--type);
+  color: var(--ice);
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.waiting:before {
+  content: '';
+  width: 0.72em;
+  height: 0.72em;
+  border-radius: 50%;
+  border: 0.12em solid #82c7ff55;
+  border-top-color: var(--ice);
+  animation: connecting 1s linear infinite;
+}
+@keyframes connecting {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.ping {
+  position: absolute;
+  top: max(14px, 3dvh);
+  right: 2.65vw;
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  border: 1px solid #5796ca;
+  border-radius: 2em;
+  background: #091734dd;
+  color: var(--ice);
+  font-size: max(12px, 0.97em);
+  padding: 0.5em 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+.hud .ping {
+  left: 2.65vw;
+  right: auto;
+  top: 3%;
+}
+.network-pick {
+  width: 90%;
+  left: 5%;
+}
+.lobby .fighter:disabled,
+.lobby .venue:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.lobby .fighter:disabled .network-pick {
+  color: var(--player);
+  border-color: var(--player);
+}
+.lobby .venue:disabled[aria-pressed='false'] {
+  display: none;
+}
+.lobby .hint {
+  text-align: center;
+  max-width: 90vw;
+}
+.lobby {
+  animation: none;
+}
+@media (max-aspect-ratio: 4/5) {
+  .home .tag {
+    margin-bottom: 1.15em;
+  }
+  .home .menu {
+    gap: 1.2dvh;
+  }
+  .home .banner:not(.gold) {
+    font-size: calc(var(--ui) * 2.15);
+    min-height: 2.15em;
+  }
+}
+@media (max-width: 700px), (max-height: 520px) {
+  .pairing {
+    margin: 4em 0 0;
+    padding: 1.5em 1em;
+    gap: 0.75em;
+  }
+  .pairing .banner {
+    font-size: 1.4em;
+  }
+  .pairing .secret {
+    font-size: 2em;
+  }
+  .pairing .share button {
+    font-size: 13px;
+    padding: 0.65em;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .pairing {
+    margin: 0;
+    width: min(71vw, 31rem);
+    gap: 0.36em;
+    padding: 1em 2em;
+  }
+  .pairing h1 {
+    font-size: 2.2em;
+  }
+  .pairing .privacy {
+    padding-top: 0.5em;
+  }
+  .pairing .banner {
+    min-height: 1.88em;
+  }
+}

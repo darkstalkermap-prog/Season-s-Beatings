@@ -34,7 +34,7 @@ async function inline(file, mime) {
 for (const image of ['clash', 'logo', 'roster', 'rivals'])
   await inline('art/' + image + '.webp', 'image/webp')
 await inline('flake.svg', 'image/svg+xml')
-for (const name of ['three', 'barlow', 'bangers', 'barlow-condensed']) {
+for (const name of ['three', 'peerjs', 'barlow', 'bangers', 'barlow-condensed']) {
   const file = 'licenses/' + name + '.txt'
   html = html.replaceAll('href="./' + file + '"', 'download="' + name + '-license.txt" href="./' + file + '"')
   await inline(file, 'text/plain')

@@ -103,6 +103,39 @@ export class Match implements GameState {
     this.cpu = options.cpu ? new Cpu(options.cpu, options.seed ?? 41325, this.layout) : null
   }
 
+  // In-memory peer match snapshot. Keep object identities used by the renderer,
+  // and never replace the emit callback bound to this instance. All input history
+  // lives inside the fighters. CPU matches also have AI state and are excluded.
+  copyFrom(source: Match) {
+    if (source === this) return
+    if (this.cpu || source.cpu || this.stage !== source.stage) throw new Error('Incompatible match snapshot')
+    this.tick = source.tick
+    this.freeze = source.freeze
+    this.winner = source.winner
+    this.fighters[0].copyFrom(source.fighters[0])
+    this.fighters[1].copyFrom(source.fighters[1])
+    for (let i = 0; i < this.projectiles.length; i++)
+      Object.assign(this.projectiles[i], source.projectiles[i])
+    // Contacts are recreated before collision resolution each tick.
+    this.events.length = 0
+    this.events.push(...source.events)
+  }
+
+  // A divergence check for replicas running the same build, not authentication.
+  checksum() {
+    const state = JSON.stringify([
+      this.stage,
+      this.tick,
+      this.freeze,
+      this.winner,
+      this.fighters,
+      this.projectiles,
+    ])
+    let hash = 0x811c9dc5
+    for (let i = 0; i < state.length; i++) hash = Math.imul(hash ^ state.charCodeAt(i), 0x01000193)
+    return hash >>> 0
+  }
+
   private emit: Emit = (type, player, x, y) => {
     const f = this.fighters[player]
     this.events.push({ type, player, x: x ?? f.x, y: y ?? f.y + 1 })

@@ -1,4 +1,7 @@
 import './styles.css'
+import './online/styles.css'
+import { Pairing } from './online/pairing'
+import { Room } from './online/room'
 import * as views from './views'
 import { prefs, save } from './preferences'
 import { Controls, keyLabel } from './input'
@@ -20,7 +23,19 @@ const snow = snowfall(document.querySelector<HTMLCanvasElement>('#snow')!)
 const controls = new Controls()
 const sound = new Sound()
 
-type View = 'home' | 'select' | 'settings' | 'help' | 'profile' | 'credits' | 'battle' | 'paused' | 'result'
+type View =
+  | 'online'
+  | 'lobby'
+  | 'loading'
+  | 'home'
+  | 'select'
+  | 'settings'
+  | 'help'
+  | 'profile'
+  | 'credits'
+  | 'battle'
+  | 'paused'
+  | 'result'
 let view: View = 'home'
 let stack: View[] = []
 let local = false
@@ -47,6 +62,53 @@ let bannerTicks = 0
 let accumulated = 0
 let lastTime = performance.now()
 let fps = 60
+let room: Room | undefined
+let stalled = 0
+
+const pairing = new Pairing(render, notify, (channel, seat) => {
+  local = false
+  const session = new Room(seat, channel, {
+    change() {
+      if (room !== session) return
+      const phase = session.phase
+      if (phase === 'handshake') return
+      if (phase === 'battle') {
+        if (view === 'paused') return resume()
+        begin()
+        return
+      }
+      if (view !== phase) show(phase)
+      else {
+        const action = (document.activeElement as HTMLElement)?.dataset.action
+        render()
+        const target = [...ui.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')].find(
+          (b) => b.dataset.action === action,
+        )
+        if (target) target.focus({ preventScroll: true })
+      }
+    },
+    async prepare(next) {
+      const renderer = await ensureStage()
+      if (room !== session) return
+      renderer.reset(next)
+      renderer.draw(next, 0)
+      match = next
+    },
+    latency(ms) {
+      const ping = ui.querySelector('[data-ping]')
+      if (ping) ping.textContent = ms + ' ms'
+    },
+    close: leaveRoom,
+  })
+  room = session
+})
+
+function leaveRoom(message = '') {
+  room?.close()
+  room = undefined
+  pairing.reset(message)
+  show('online')
+}
 
 function notify(text: string) {
   toast.textContent = text
@@ -65,6 +127,12 @@ function page(target: View) {
   switch (target) {
     case 'home':
       return views.home()
+    case 'online':
+      return pairing.html()
+    case 'lobby':
+      return views.select(false, room!.fighters, room!.arena, room!.stocks, difficulty, controls, room)
+    case 'loading':
+      return '<section class="veil"><div class="waiting" role="status">Loading both players…</div><button class="back" data-action="leave">Leave room</button></section>'
     case 'select':
       return views.select(local, fighters, arena, stocks, difficulty, controls)
     case 'settings':
@@ -76,10 +144,10 @@ function page(target: View) {
     case 'profile':
       return views.profile(model.id)
     case 'paused':
-      return views.pause(arena)
+      return views.pause(room?.arena ?? arena, room)
     case 'result': {
       const winner = match!.winner!
-      return views.result(winner, local, match!.fighters[winner].id)
+      return views.result(winner, local, match!.fighters[winner].id, room)
     }
     case 'battle':
       return ''
@@ -92,7 +160,7 @@ function render() {
   monitorPad = view === 'help' && padTab ? monitor(ui) : undefined
   touch = undefined
   if (view === 'battle') {
-    hud = new HUD(ui, match!, local, controls)
+    hud = new HUD(ui, match!, local, controls, room)
     if (matchMedia('(pointer:coarse)').matches) {
       touch = new Touch()
       touch.attach(ui)
@@ -114,7 +182,7 @@ function render() {
     }
     showZoom()
   }
-  if (view === 'select') void import('./visuals/scene').catch(() => {})
+  if (view === 'select' || view === 'lobby') void import('./visuals/scene').catch(() => {})
 }
 
 function show(next: View) {
@@ -123,13 +191,13 @@ function show(next: View) {
   view = next
   ui.scrollTop = 0
   controls.clear()
-  if (next === 'home' || next === 'select') {
+  if (next === 'home' || next === 'select' || next === 'online' || next === 'lobby' || next === 'loading') {
     stack = []
     match = undefined
     sound.track('menu')
   }
   if (next === 'battle') {
-    sound.track(arena === 'workshop' ? 'battle' : 'dungeon')
+    sound.track((room?.arena ?? arena) === 'workshop' ? 'battle' : 'dungeon')
     lastTime = performance.now()
     accumulated = 0
   }
@@ -138,7 +206,10 @@ function show(next: View) {
 }
 
 function pause() {
-  if (view === 'battle' && match?.winner === null) show('paused')
+  if (view === 'battle' && match?.winner === null) {
+    if (room) room.pause(true)
+    else show('paused')
+  }
 }
 
 function back() {
@@ -154,7 +225,9 @@ function back() {
     return
   }
   if (view === 'battle') return pause()
-  if (view === 'paused') return resume()
+  if (view === 'paused') return room ? room.pause(false) : resume()
+  if (room) return leaveRoom()
+  if (view === 'online' && pairing.back()) return
   if (view === 'home') return
   show(stack.pop() ?? 'home')
 }
@@ -194,6 +267,16 @@ async function inspect(id: FighterId) {
   }
 }
 
+function begin() {
+  countdown = 3 * HZ
+  ending = bannerTicks = stalled = 0
+  show('battle')
+  hud.announce('3')
+  hud.draw(match!, stage!.labels, fps)
+  sound.play('countdown')
+  if (document.hidden) pause()
+}
+
 async function start() {
   loading = true
   const btn = ui.querySelector<HTMLButtonElement>('.gold')!
@@ -211,14 +294,7 @@ async function start() {
     stage.reset(next)
     stage.draw(next, 0)
     match = next
-    countdown = 3 * HZ
-    ending = 0
-    bannerTicks = 0
-    show('battle')
-    hud.announce('3')
-    hud.draw(match, stage.labels, fps)
-    sound.play('countdown')
-    if (document.hidden) pause()
+    begin()
   } catch (err) {
     console.error(err)
     render()
@@ -246,6 +322,17 @@ function dispatch(b: HTMLButtonElement) {
     toast.textContent = ''
   }
   if (act !== 'sound') sound.play(act === 'back' ? 'back' : 'select')
+  if (view === 'online' && act !== 'back') return pairing.click(act, ui)
+  if (room) {
+    if (act === 'leave') return leaveRoom()
+    if (act === 'ready') return room.toggleReady()
+    if (act === 'resume') return room.pause(false)
+    if (act === 'restart') return room.again()
+    if (act === 'choose') return room.choose()
+    if (act === 'workshop' || act === 'dungeon') return room.options(act, room.stocks)
+    if (act === 'stocks') return room.options(room.arena, (room.stocks % 5) + 1)
+    if (act.startsWith('pick-')) return room.pick(act.slice(5) as FighterId)
+  }
   if (b.dataset.model) return void inspect(b.dataset.model as FighterId)
   if (b.dataset.fighter) return chooseFighter(Number(b.dataset.side), b.dataset.fighter as FighterId)
   switch (act) {
@@ -253,6 +340,9 @@ function dispatch(b: HTMLButtonElement) {
       return back()
     case 'home':
       return show('home')
+    case 'online':
+      pairing.reset()
+      return show('online')
     case 'solo':
     case 'local':
       local = act === 'local'
@@ -353,7 +443,7 @@ function dispatch(b: HTMLButtonElement) {
 
 ui.addEventListener('input', (e) => {
   const target = e.target
-  if (!(target instanceof HTMLInputElement)) return
+  if (!(target instanceof HTMLInputElement) || target.type !== 'range') return
   if (target.hasAttribute('data-deadzone')) {
     controls.setDeadzone(target.valueAsNumber / 100)
     target.nextElementSibling!.textContent = target.value + '%'
@@ -367,6 +457,7 @@ ui.addEventListener('input', (e) => {
 })
 ui.addEventListener('change', () => sound.play('select'))
 ui.addEventListener('click', (e) => {
+  if (e.target instanceof HTMLInputElement && e.target.readOnly) e.target.select()
   const button = (e.target as Element).closest('button')
   if (button) dispatch(button)
 })
@@ -393,11 +484,17 @@ ui.addEventListener('contextmenu', (e) => {
 })
 window.addEventListener('pointermove', () => document.querySelector('.nav')?.classList.remove('nav'))
 window.addEventListener('fullscreenchange', () => {
-  if (view !== 'battle') render()
+  if (view !== 'battle' && view !== 'online') render()
 })
 window.addEventListener('resize', () => stage?.resize())
+window.addEventListener('hashchange', () => {
+  if (!room && (view === 'home' || view === 'online') && pairing.invitation()) show('online')
+})
+window.addEventListener('pagehide', () => {
+  if (room || view === 'online') leaveRoom()
+})
 window.addEventListener('blur', () => {
-  pause()
+  if (!room) pause()
   sound.pause(true)
 })
 window.addEventListener('focus', () => sound.pause(false))
@@ -462,7 +559,7 @@ function navigateRoster(cmd: 'left' | 'right' | 'up' | 'down', current?: HTMLEle
 }
 function navigate(cmd: NonNullable<ReturnType<Controls['menu']>>) {
   if (loading) return
-  if (cmd === 'pause' && (view === 'home' || view === 'select' || view === 'result')) {
+  if (cmd === 'pause' && (view === 'home' || view === 'select' || view === 'lobby' || view === 'result')) {
     ui.querySelector<HTMLButtonElement>('.gold')?.click()
     return
   }
@@ -483,6 +580,10 @@ function navigate(cmd: NonNullable<ReturnType<Controls['menu']>>) {
   const current = items[index]
   if (cmd === 'accept') {
     const btn = current ?? ui.querySelector<HTMLButtonElement>('.gold,.zoom') ?? items[0]
+    if (btn instanceof HTMLInputElement && view === 'online' && btn.dataset.submit) {
+      pairing.click(btn.dataset.submit, ui)
+      return
+    }
     if (btn instanceof HTMLButtonElement) {
       btn.click()
       if (!btn.isConnected) {
@@ -497,12 +598,27 @@ function navigate(cmd: NonNullable<ReturnType<Controls['menu']>>) {
     }
     return
   }
-  if (current instanceof HTMLInputElement && (cmd === 'left' || cmd === 'right')) {
+  if (
+    current instanceof HTMLInputElement &&
+    current.type === 'range' &&
+    (cmd === 'left' || cmd === 'right')
+  ) {
     current.valueAsNumber += cmd === 'left' ? -5 : 5
     current.dispatchEvent(new Event('input', { bubbles: true }))
     return
   }
   if (view === 'select' && navigateRoster(cmd, current)) return
+  if (view === 'lobby' && (cmd === 'up' || cmd === 'down')) {
+    const pick = ui.querySelector<HTMLElement>('.fighter[aria-pressed=true]')!
+    const stage = ui.querySelector<HTMLElement>('.venue[aria-pressed=true]:enabled')
+    const ready = ui.querySelector<HTMLElement>('[data-action=ready]')!
+    const rows = [pick, ...(stage ? [stage] : []), ready, ui.querySelector<HTMLElement>('.back')!]
+    const active = current?.matches('.fighter') ? pick : current?.matches('.choice,.venue') ? stage : current
+    const position = active ? rows.indexOf(active) : -1
+    focus(rows[(position + (cmd === 'up' ? -1 : 1) + rows.length) % rows.length])
+    sound.play('hover')
+    return
+  }
   const step = cmd === 'up' || cmd === 'left' ? -1 : 1
   const next =
     index < 0
@@ -548,6 +664,13 @@ window.addEventListener(
       return
     }
     if (document.activeElement instanceof HTMLAnchorElement) return
+    if (view === 'online' && e.target instanceof HTMLInputElement) {
+      if (e.code === 'Enter' && !e.repeat && e.target.dataset.submit) {
+        e.preventDefault()
+        pairing.click(e.target.dataset.submit, ui)
+      }
+      return
+    }
     const commands: Record<string, NonNullable<ReturnType<Controls['menu']>>> = {
       ArrowRight: 'right',
       ArrowLeft: 'left',
@@ -586,12 +709,30 @@ function step(game: Match, stage: Stage) {
   }
   if (bannerTicks && --bannerTicks === 0) hud.announce('')
   if (game.winner !== null) {
-    if (--ending === 0) show('result')
+    if (--ending === 0) {
+      if (room) room.done()
+      else show('result')
+    }
     return
   }
-  const inputs = controls.sample(local)
-  touch?.sample(inputs[0])
-  game.step(inputs)
+  if (room) {
+    const advanced = room.step(() => {
+      const input = controls.sample(false)[0]
+      touch?.sample(input)
+      return input
+    })
+    if (!advanced) {
+      if (++stalled === 42) hud.announce('Waiting for friend…', true)
+      if (stalled > 1200) leaveRoom('Your friend stopped responding. Try a new room.')
+      return
+    }
+    if (stalled >= 42) hud.announce('')
+    stalled = 0
+  } else {
+    const inputs = controls.sample(local)
+    touch?.sample(inputs[0])
+    game.step(inputs)
+  }
   let knockouts = 0
   for (const event of game.events) {
     const id = game.fighters[event.player].id
@@ -603,7 +744,7 @@ function step(game: Match, stage: Stage) {
   if (game.winner !== null) {
     ending = 76
     announce('K.O.!', 75)
-    sound.track(local || game.winner === 0 ? 'victory' : 'defeat')
+    sound.track(local || game.winner === (room?.seat ?? 0) ? 'victory' : 'defeat')
   } else if (knockouts) {
     const sudden = knockouts === 2 && game.fighters.every((f) => f.spawnDamage > 0)
     announce(sudden ? 'Sudden death!' : knockouts === 2 ? 'Double K.O.!' : 'K.O.!', 45, true)
@@ -632,9 +773,14 @@ function frame(now: number) {
     accumulated -= 1 / HZ
     step(match, stage)
   }
+  if (room && !countdown && !ending && view === 'battle') {
+    const extra = room.catchUp
+    for (let i = 0; i < extra && view === 'battle' && !ending; i++) step(match, stage)
+  }
+  if (!match) return
   stage.draw(match, dt)
   if (view === 'battle') hud.draw(match, stage.labels, fps)
 }
 applySettings()
-show('home')
+show(pairing.invitation() ? 'online' : 'home')
 requestAnimationFrame(frame)

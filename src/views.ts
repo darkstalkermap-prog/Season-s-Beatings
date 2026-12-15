@@ -1,3 +1,4 @@
+import type { Room } from './online/room'
 import type { FighterId, Difficulty, StageId } from './types'
 import { STAGES } from './sim/rules'
 import { Controls } from './input'
@@ -24,11 +25,12 @@ export function home() {
     <nav class="menu">
       ${button('solo', 'Play', 'swords', true)}
       ${button('local', 'Local Versus', 'people')}
+      ${button('online', 'Online Versus', 'globe')}
       ${button('help', 'How to Play', 'book')}
     </nav>
   </section>
   <button class="studio" data-action="credits" title="Credits">${icon('snow')} Slop Game Studios</button>
-  <div class="version">v0.3.0</div>${tools()}`
+  <div class="version">v0.4.0</div>${tools()}`
 }
 
 export const names: Record<FighterId, string> = {
@@ -83,34 +85,45 @@ export function select(
   stocks: number,
   difficulty: Difficulty,
   controls: Controls,
+  room?: Room,
 ) {
   const pads = controls.pads()
-  const opponent = local ? 'P2' : 'CPU'
+  const opponent = local || room ? 'P2' : 'CPU'
   const touch = matchMedia('(pointer:coarse)').matches
   function card(id: FighterId) {
     const chosen = id === fighters[0],
       rival = id === fighters[1]
     const [role, special, , info] = abilities[id]
+    const owner = fighters.indexOf(id)
+    const mine = room?.seat === owner
+    const blocked = room && owner >= 0 && !mine
+    const attrs = room
+      ? `data-action="pick-${id}" aria-label="Choose ${names[id]}" aria-pressed="${mine}" ${blocked ? 'disabled' : ''}`
+      : `data-action="${id}" data-fighter="${id}" data-side="0" aria-label="Choose ${names[id]} for P1" aria-pressed="${chosen}"`
     return `<article class="card ${chosen ? 'p1' : rival ? 'p2' : ''}">
-      <button class="fighter ${id}" data-action="${id}" data-fighter="${id}" data-side="0" aria-label="Choose ${names[id]} for P1" aria-pressed="${chosen}">
+      <button class="fighter ${id}" ${attrs}>
         <div class="portrait ${id}"></div>
-        ${chosen || rival ? `<span class="badge">${chosen ? 'P1' : opponent}</span>` : ''}
+        ${chosen || rival ? `<span class="badge">${chosen ? 'P1' : opponent}${mine ? ' · YOU' : ''}</span>` : ''}
         <div class="details">
           <h2>${names[id]}</h2>
           <strong>${role}</strong>
           <div class="special">${icon('bolt')} ${special}</div>
           <p>${info}</p>
         </div>
-        <span class="pick p1">${chosen ? icon('check') : ''}P1</span>
+        ${
+          room
+            ? `<span class="pick network-pick">${owner < 0 ? 'Choose' : room.ready[owner] ? icon('check') + ' Ready' : mine ? 'Your pick' : 'Friend’s pick'}</span></button>`
+            : `<span class="pick p1">${chosen ? icon('check') : ''}P1</span>
       </button>
       <button class="pick p2" data-action="rival-${id}" data-fighter="${id}" data-side="1" aria-label="Choose ${names[id]} for ${opponent}" aria-pressed="${rival}">${rival ? icon('check') : ''}${opponent}</button>
-      <button class="modelButton" data-action="model-${id}" data-model="${id}" title="View ${names[id]} in 3D" aria-label="View ${names[id]} in 3D">${icon('cube')}</button>
+      <button class="modelButton" data-action="model-${id}" data-model="${id}" title="View ${names[id]} in 3D" aria-label="View ${names[id]} in 3D">${icon('cube')}</button>`
+        }
     </article>`
   }
   function venue(id: StageId) {
     const map = STAGES[id]
     // Draw the platforms from their collision coordinates.
-    return `<button class="venue ${id}" data-action="${id}" aria-pressed="${arena === id}">
+    return `<button class="venue ${id}" ${room?.seat ? 'disabled' : ''} data-action="${id}" aria-pressed="${arena === id}">
       <svg viewBox="-14 -10 28 13" aria-hidden="true">
         <path d="M-${map.edge} 0h${2 * map.edge}l-2 2h-${2 * map.edge - 4}Z" fill="currentColor"/>
         ${map.platforms.map((p) => `<path d="M${p.left} ${-p.y * 1.35}H${p.right}" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>`).join('')}
@@ -118,11 +131,28 @@ export function select(
       <span>${arenas[id]}</span>
     </button>`
   }
+  const venues = `<div class="venues" role="group" aria-label="Arena">${venue('workshop')}${venue('dungeon')}</div>`
+  if (room) {
+    const seat = room.seat
+    const ready = room.ready[seat]
+    const hint = ready
+      ? 'Waiting for your friend'
+      : room.ready[1 - seat]
+        ? 'Your friend is ready'
+        : 'Both players must ready up'
+    return `<section class="page select lobby">
+      ${heading('Choose your fighter', `Private room · P${seat + 1} · ${seat ? 'Guest' : 'Host'}`)}
+      <div class="cards">${roster.map(card).join('')}</div>
+      <div class="options">${venues}${seat ? `<div>${icon('heart')} Lives ${stocks}</div>` : choice('stocks', 'Lives', String(stocks), 'heart')}</div>
+      ${button('ready', ready ? 'Cancel ready' : 'Ready up', ready ? 'back' : 'check', true)}
+      <div class="hint" role="status">${hint} · ${seat ? 'Host sets rules' : 'You set the rules'} · Use P1 controls</div>
+    </section><button class="back" data-action="leave">${icon('back')} Leave</button>${ping(room)}`
+  }
   return `<section class="page select">
     ${heading('Choose your fighters', local ? 'Local Versus' : 'Player vs CPU')}
     <div class="cards">${roster.map(card).join('')}</div>
     <div class="options">
-      <div class="venues" role="group" aria-label="Arena">${venue('workshop')}${venue('dungeon')}</div>
+      ${venues}
       ${choice('stocks', 'Lives', String(stocks), 'heart')}
       ${local ? '' : choice('difficulty', 'CPU', difficulty, 'settings')}
     </div>
@@ -212,22 +242,43 @@ export function credits() {
   return panel(
     'Credits',
     `<div class="credits"><img src="./art/logo.webp" alt="Season’s Beatings">
-    ${tag('Slop Game Studios')}<p>Combat prototype · v0.3.0</p>
+    ${tag('Slop Game Studios')}<p>Combat prototype · v0.4.0</p>
     <p>Original 3D models, AI-assisted illustrations and procedural music featuring <i>Workshop Waltz</i>, <i>Midnight March</i> and <i>Cinder Canticle</i>.</p>
-    <p>Built with <a href="./licenses/three.txt" target="_blank" rel="noopener">Three.js</a>. Type by the <a href="./licenses/barlow.txt" target="_blank" rel="noopener">Barlow</a>, <a href="./licenses/barlow-condensed.txt" target="_blank" rel="noopener">Barlow Condensed</a> and <a href="./licenses/bangers.txt" target="_blank" rel="noopener">Bangers</a> projects.</p></div>`,
+    <p>Built with <a href="./licenses/three.txt" target="_blank" rel="noopener">Three.js</a> and <a href="./licenses/peerjs.txt" target="_blank" rel="noopener">PeerJS</a>. Type by the <a href="./licenses/barlow.txt" target="_blank" rel="noopener">Barlow</a>, <a href="./licenses/barlow-condensed.txt" target="_blank" rel="noopener">Barlow Condensed</a> and <a href="./licenses/bangers.txt" target="_blank" rel="noopener">Bangers</a> projects.</p></div>`,
   )
 }
-export function pause(arena: StageId) {
+export function ping(room: Room) {
+  return `<div class="ping">${icon('globe')}<span data-ping>${room.latency === undefined ? 'Online' : room.latency + ' ms'}</span></div>`
+}
+export function pause(arena: StageId, room?: Room) {
+  if (room)
+    return `<section class="veil"><div class="page pause">${heading('Paused', 'Private match · ' + arenas[arena])}
+    <nav class="menu">${button('resume', 'Resume', 'play', true)}${button('leave', 'Leave room', 'back')}</nav>
+    <p>Paused for both players</p></div>${ping(room)}</section>`
   return `<section class="veil"><div class="page pause">${heading('Paused', arenas[arena])}
     <nav class="menu">${button('resume', 'Resume', 'play', true)}${button('restart', 'Restart', 'replay')}
     ${button('help', 'How to play', 'book')}${button('home', 'Main Menu', 'home')}</nav></div></section>${tools()}`
 }
-export function result(winner: number, local: boolean, id: FighterId) {
-  const title = local ? `P${winner + 1} wins!` : winner ? 'Defeat' : 'Victory!'
+export function result(winner: number, local: boolean, id: FighterId, room?: Room) {
+  const title = room
+    ? room.seat === winner
+      ? 'Victory!'
+      : 'Defeat'
+    : local
+      ? `P${winner + 1} wins!`
+      : winner
+        ? 'Defeat'
+        : 'Victory!'
   return `<section class="veil"><div class="page result">
     <div class="medal"><div class="portrait ${id}"></div>${icon('crown')}</div>
     ${heading(title, names[id] + ' wins the match')}
-    <nav class="menu">${button('restart', 'Rematch', 'replay', true)}
-    ${button('choose', 'Fighter select', 'swords')}${button('home', 'Main menu', 'home')}</nav>
-  </div></section>${tools()}`
+    ${
+      room
+        ? `<nav class="menu">${button('restart', room.rematch[room.seat] ? 'Waiting…' : 'Rematch', 'replay', true)}
+    ${button('choose', 'Fighter select', 'swords')}${button('leave', 'Leave room', 'back')}</nav>
+    <p role="status">${room.rematch[1 - room.seat] ? 'Your friend wants a rematch!' : 'Both players must agree to a rematch.'}</p>`
+        : `<nav class="menu">${button('restart', 'Rematch', 'replay', true)}
+    ${button('choose', 'Fighter select', 'swords')}${button('home', 'Main menu', 'home')}</nav>`
+    }
+  </div></section>${room ? ping(room) : tools()}`
 }

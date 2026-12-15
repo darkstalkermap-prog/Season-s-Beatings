@@ -4,6 +4,7 @@
 
 | Files | Origin and intended use |
 | --- | --- |
+| `docs/online.jpg` | In-game screenshot of the private fighter lobby |
 | `docs/workshop.jpg`, `docs/dungeon.jpg` | In-game screenshots of the workshop and dungeon for the repository overview |
 | `docs/bunny.jpg`, `docs/frost.jpg` | In-game close-ups of the two new fighters beside their portraits |
 | `public/art/clash.webp` | AI-generated holiday fight key art, 1672 × 941, converted to WebP for the title screen |
@@ -24,9 +25,17 @@ The 3D models and scenery are playable prototype assets awaiting final art revie
 | Package | Locked version | License and notice |
 | --- | --- | --- |
 | [Three.js](https://threejs.org/) | 0.180.0 | [MIT](public/licenses/three.txt) |
+| [PeerJS](https://github.com/peers/peerjs) | 1.5.5 | [MIT](public/licenses/peerjs.txt) |
+| [eventemitter3](https://github.com/primus/eventemitter3) | 4.0.7 | [MIT](public/licenses/peerjs.txt) |
+| [peerjs-js-binarypack](https://github.com/peers/js-binarypack) | 2.1.0 | [MIT](public/licenses/peerjs.txt) |
+| [@msgpack/msgpack](https://github.com/msgpack/msgpack-javascript) | 2.8.0 | [ISC](public/licenses/peerjs.txt) |
+| [webrtc-adapter](https://github.com/webrtchacks/adapter) | 9.0.6 | [BSD-3-Clause](public/licenses/peerjs.txt) |
+| [sdp](https://github.com/fippo/sdp) | 3.2.3 | [MIT](public/licenses/peerjs.txt) |
 | [Barlow](https://fontsource.org/fonts/barlow) via Fontsource | 5.3.1 | [SIL Open Font License 1.1](public/licenses/barlow.txt) |
 | [Barlow Condensed](https://fontsource.org/fonts/barlow-condensed) via Fontsource | 5.3.1 | [SIL Open Font License 1.1](public/licenses/barlow-condensed.txt) |
 | [Bangers](https://fontsource.org/fonts/bangers) via Fontsource | 5.3.1 | [SIL Open Font License 1.1](public/licenses/bangers.txt) |
+
+PeerJS provides WebRTC data connections for online matches. Its browser module embeds eventemitter3 for events and imports peerjs-js-binarypack and @msgpack/msgpack for serialization. It also imports webrtc-adapter for browser compatibility, which uses sdp to process session descriptions. The [combined notices](public/licenses/peerjs.txt) reproduce the six package licenses and include the copyright notices from the adapter source files.
 
 Font files ship locally with the build. Notices come from the installed packages. The hosted build retains the license directory, and the offline package embeds the notices behind links in Credits. Keep notices with distributed copies. Development tools are pinned in package-lock.json and are not needed by players.
 

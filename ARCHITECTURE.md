@@ -9,6 +9,8 @@ TypeScript keeps command, fighter and event contracts explicit. Vite bundles the
 | `src/types.ts` | Public contracts, two-player input tuple, events and match state |
 | `src/main.ts` | View transitions, lazy stage loading, countdown, fixed-step loop, pause and results |
 | `src/input.ts`, `src/touch.ts` | Keyboard, mouse, touch and controller sampling, presets, rebinding and tap buffering |
+| `src/online/pairing.ts`, `peer.ts`, `direct.ts` | Invite UI, PeerJS discovery, manual SDP codes and channel lifecycle |
+| `src/online/room.ts`, `rollback.ts` | Lobby, message validation, simulation checkpoints, rollback, pauses, results and rematches |
 | `src/sim/rules.ts` | Stage layouts, fighter stats, move timing, projectile and passive rules, landing tests |
 | `src/sim/fighter.ts` | Action state, buffered control selection, steering, jump resources, physics and ledge assistance |
 | `src/sim/match.ts` | Simultaneous contacts, projectiles, knockback, hit freeze, energy, stocks and winner |
@@ -25,7 +27,7 @@ TypeScript keeps command, fighter and event contracts explicit. Vite bundles the
 
 `Controls.sample()` combines keyboard, mouse and standard gamepads into two inputs. Touch augments P1. Explicit bindings override PC shortcuts. A single pad goes to P1 in solo or the selected local slot, initially P2. Two pads follow browser order. Menu navigation uses fixed button positions even when the gameplay layout changes. Label choices only affect prompts.
 
-The `seasons-beatings.bindings.v2` entry stores both keymaps, presets, dead zone and single-pad assignment. Valid v1 keymaps load under Classic. Other preferences use `seasons-beatings.settings.v1`. Missing or invalid data falls back to defaults. The game sends no personal information or match telemetry.
+The `seasons-beatings.bindings.v2` entry stores both keymaps, presets, dead zone and single-pad assignment. Valid v1 keymaps load under Classic. Other preferences use `seasons-beatings.settings.v1`. Missing or invalid data falls back to defaults. Preferences and bindings stay on the device. Online peers exchange connection details, match settings, frame inputs and synchronization messages. Room codes are ephemeral.
 
 ### Timing and state
 
@@ -64,6 +66,12 @@ Static details are batched by material. The fighter rigs bend at the elbows and 
 - Define new mode rules in MatchOptions and implement scoring and victory inside Match. Expose options through selection, describe rules, update HUD/result labels and cover ties. A four-player mode needs input routing, explicit per-player rigs, generalized target/pair selection, team filters, camera framing, UI layout and performance testing. The existing match deliberately has two slots.
 - For Holiday Takeover, add a shared state with owner, warning, duration and expiry. Spend the same meter as the ultimate. Add a rules switch, deterministic hazard schedule, escape windows and tests for exclusivity, cleanup and respawn safety.
 
-### Future online play
+### Private online play
 
-There is no network transport in this build. The platform-independent Match accepts input frames and a seed, which allows reproducible local tests. To add online play, first record versioned frame logs and hashes. Define snapshot/restore for every mutable field including input buffers, CPU seed, projectile slots, passive timers, pending throws and hit freeze. Include stage and fighter IDs in replay metadata. Validate consistency across browser engines. A future authoritative Node service should validate participant slots, input ranges, timing and rate, and derive outcomes from simulation. Introduce private lobbies over authenticated WSS before matchmaking. Test jitter, dropped packets, reconnects, desync detection and bounded rollback. Reconcile audiovisual events to avoid double playback. Avoid trusting client-reported damage or wins.
+**Discovery.** GitHub Pages serves a static client. Hosting or joining creates a secure WebSocket to PeerJS Cloud (`0.peerjs.com`). A random 60-bit room identifier in the invitation URL fragment selects one host. A guest must confirm before connecting. The host accepts one guest. PeerJS disconnects from the signaling broker when the ordered, reliable WebRTC data channel opens. The library’s default ICE configuration uses Google STUN and PeerJS TURN. Relay availability is outside the game’s control. Manual pairing instead exchanges the DTLS fingerprint, ICE credentials and bounded UDP routes through two codes. This can use a direct route without PeerJS Cloud.
+
+**Agreement.** Both endpoints check protocol and seat. Change the protocol identifier when introducing an incompatible wire or simulation change. The host orders lobby choices. Changing settings increments a revision and clears readiness. The guest’s vote is tied to that revision. A round number separates input streams. Each side prepares its own arena before the countdown. A match always has two human slots. Both devices sample the first local input map, then assign it to the appropriate simulation slot.
+
+**Combat.** Each tick sends a frame number and an 11-bit command mask. Both simulations advance a confirmed copy from input pairs. They rebuild up to 12 more ticks from the last known remote input and correct those predictions when commands arrive. A lagging client can consume up to three extra ticks per render. Audio and effects use confirmed events. Peers compare checksums on the initial state, every 120 confirmed ticks and the final result. A disagreement ends the session. Both peers need to agree to a rematch.
+
+**Boundaries.** Ordered delivery, round and frame checks, packet limits, bounded prediction and heartbeat timeouts protect the local game from invalid or stalled sessions. Encryption protects data in transit. The invitation is a bearer credential. Treat the other player and signaling service as trusted for this casual mode. The checksum detects divergence and cannot establish player identity or rule out modified clients. A ranked mode would need authoritative results and abuse controls. Closing the tab ends the session. No match history, online accounts or recovery service are hosted by the game.

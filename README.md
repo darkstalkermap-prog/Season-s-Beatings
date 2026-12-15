@@ -4,11 +4,25 @@
 
 **Every holiday has a score to settle.** A Slop Game Studios browser fighting game.
 
-**v0.3.0** adds Easter Bunny, Jack Frost and Krampus’s Dungeon. Pick any two different fighters and play against the CPU or a local rival. Share a keyboard and mouse or connect up to two standard gamepads. No account required.
+**v0.4.0** adds private online matches for two friends on separate devices. Play any of four fighters in Santa’s Workshop or Krampus’s Dungeon. Solo and shared-device play still work offline. No account required.
 
-[![Easter Bunny and Jack Frost facing off in Krampus’s Dungeon](docs/dungeon.jpg)](https://darkstalkermap-prog.github.io/Season-s-Beatings/)
+[![The host and guest choosing their fighters in a private lobby](docs/online.jpg)](https://darkstalkermap-prog.github.io/Season-s-Beatings/)
 
-## Play
+## Play with a friend online
+
+1. [Open the game](https://darkstalkermap-prog.github.io/Season-s-Beatings/) and select **Online Versus → Create room**.
+2. Choose **Copy invite link**, send it privately to one friend and leave the tab open. You can also share the 12-character room code.
+3. Your friend opens the link and presses **Join room**. They can also open **Online Versus** and enter the code.
+4. Choose different fighters. The host sets the stage and number of lives. Both players press **Ready up**. Changing a pick or the rules resets readiness.
+5. Use your own **P1** bindings, mouse or first controller, even if you joined as P2. Look for **YOU** above your fighter. Esc or Start pauses for both players. Choose **Rematch** on both devices to play again.
+
+The number in milliseconds shows the round-trip time between the browsers. Use an up-to-date WebRTC and WebGL 2 browser on each device. If a player leaves or the connection drops, create a fresh room. Reopen the game on both devices if versions differ.
+
+**Connection and privacy.** Share the link only with a trusted friend. Anyone with the link or code could claim the guest slot before they do. PeerJS Cloud coordinates setup. WebRTC encrypts the match traffic and may expose network addresses to the other player. Neither player needs to share a camera or microphone. Some networks block WebRTC.
+
+**If the room service is unavailable**, both players can choose **Online Versus → Manual connection**. The host uses **Create code** and shares it privately. The guest pastes it, chooses **Get reply code** and sends that reply back. The host pastes the reply and chooses **Connect**. These longer codes contain temporary connection details. This option needs a direct WebRTC route between the devices.
+
+## Solo and local play
 
 Open the standalone release file `Seasons-Beatings.html` in a browser with WebGL 2 enabled. If your device restricts local HTML, use the hosted build instead. For development, follow the instructions below.
 
@@ -18,7 +32,7 @@ Open the standalone release file `Seasons-Beatings.html` in a browser with WebGL
 4. Build up your rival’s damage, then launch them past the arena boundaries. A ring-out costs one life. Steer back, double jump and use rising recovery to get back on stage. Last fighter standing wins.
 5. Esc or Start pauses a fight. Losing focus also pauses play. After the match, rematch, change fighters or return to the menu.
 
-[Santa’s Workshop](docs/workshop.jpg) has four ledges in two tiers. In the dungeon, fight for the high central ledge above two lower platforms. Hold down while falling to pass through. Under **Settings → Camera**, choose **Follow fighters** (default) for a closer view or **Full stage** to keep the whole deck in view.
+[Santa’s Workshop](docs/workshop.jpg) has four ledges in two tiers. In [Krampus’s Dungeon](docs/dungeon.jpg), fight for the high central ledge above two lower platforms. Hold down while falling to pass through. Under **Settings → Camera**, choose **Follow fighters** (default) for a closer view or **Full stage** to keep the whole deck in view.
 
 ## Fighters
 
@@ -71,11 +85,11 @@ npm ci
 npm run dev
 ```
 
-Open the development server at the address printed by Vite. In a cloud workspace use the existing checkout. To expose the dev process to a configured workspace preview, run `npm run dev -- --host 0.0.0.0`. No secret, external API, database, asset download step or environment variable is needed for the game. Audio starts on interaction. Storage is optional.
+Open the development server at the address printed by Vite. In a cloud workspace use the existing checkout. To expose the dev process to a configured workspace preview, run `npm run dev -- --host 0.0.0.0`. No application secrets, database or environment variables are required. Automated online pairing uses the PeerJS service from the player’s browser. Audio starts on interaction. Storage is optional.
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Run input, camera and deterministic combat tests without rendering |
+| `npm test` | Run controls, camera, simulation, online room, direct pairing and rollback tests without rendering |
 | `npm run build` | Type-check source, tests and configs, then produce the static site in `dist/` |
 | `npm run preview` | Serve that production build locally |
 | `npm run standalone` | Type-check and create `release/Seasons-Beatings.html` with embedded art, fonts, licenses, CSS and JS |
@@ -83,6 +97,8 @@ Open the development server at the address printed by Vite. In a cloud workspace
 | `npx prettier --check src tests scripts` | Check formatting |
 
 For browser tests install Chromium once using `npx playwright install chromium`, or point Playwright at an existing Chromium executable. In the supplied Linux environment use `CHROMIUM_PATH=/usr/bin/chromium npm run test:browser`. Close any existing service on your own test port before running the suite. Tests exercise the production UI, rendering, actual key events and emulated touch. The offline test loads the packaged HTML in an offline context and verifies decoded artwork, the HUD and the running clock.
+
+The online suite runs two isolated browser sessions with local signaling. It uses native WebRTC when local ICE candidates are available and reports when the runner requires a simulated data channel instead. It covers invite, combat, shared pause, results, rematch and leaving. A public signaling and cross-network test needs two devices on separate networks.
 
 ### GitHub Pages
 

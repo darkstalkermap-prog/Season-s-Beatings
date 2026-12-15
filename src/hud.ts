@@ -1,6 +1,7 @@
 import type { GameState } from './types'
 import { icon } from './icons'
-import { names, round } from './views'
+import type { Room } from './online/room'
+import { names, round, ping } from './views'
 import { prefs } from './preferences'
 import { device } from './guide'
 import { Controls, keyLabel } from './input'
@@ -20,9 +21,17 @@ export class HUD {
   private lastStocks = [-1, -1]
   private lastEnergy = [-1, -1]
   private seconds = -1
-  constructor(el: HTMLElement, state: GameState, local: boolean, keys: Controls) {
-    const players = ['P1', local ? 'P2' : 'CPU']
-    el.innerHTML = `<section class="hud">
+  constructor(
+    el: HTMLElement,
+    state: GameState,
+    local: boolean,
+    keys: Controls,
+    private room?: Room,
+  ) {
+    const players = room
+      ? [0, 1].map((i) => (room.seat === i ? 'YOU' : 'P' + (i + 1)))
+      : ['P1', local ? 'P2' : 'CPU']
+    el.innerHTML = `<section class="hud">${room ? ping(room) : ''}
       <div class="timer">${icon('clock')}<span>0:00</span></div>
       <div class="tools">${round('pause', 'Pause (Esc)', 'pause')}</div>
       ${state.fighters
@@ -51,10 +60,12 @@ export class HUD {
 
   updatePrompts(keys: Controls, local: boolean) {
     this.cards.forEach((card, i) => {
-      const pad = device(keys, local, i)
-      const label = keyLabel(keys.key(i, 'ultimate'))
-      card.querySelector('.ready span')!.textContent =
-        i === 1 && !local ? 'ready' : '· ' + label + (pad ? ' / ' + keys.padLabel('ultimate', pad) : '')
+      const index = this.room ? 0 : i
+      const pad = device(keys, local, index)
+      const label = keyLabel(keys.key(index, 'ultimate'))
+      card.querySelector('.ready span')!.textContent = (this.room ? i !== this.room.seat : i === 1 && !local)
+        ? 'ready'
+        : '· ' + label + (pad ? ' / ' + keys.padLabel('ultimate', pad) : '')
     })
   }
 
