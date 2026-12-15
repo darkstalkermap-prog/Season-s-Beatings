@@ -1,6 +1,7 @@
 export const quality = ['Low', 'Medium', 'High']
 const store = 'seasons-beatings.settings.v1'
 const defaults = {
+  labels: 'auto' as 'auto' | 'ps' | 'xbox',
   music: 35,
   effects: 70,
   muted: false,
@@ -10,12 +11,14 @@ const defaults = {
   shadows: true,
   contrast: false,
   fps: false,
+  wide: false,
 }
 export const prefs = { ...defaults }
 try {
   const saved = JSON.parse(localStorage.getItem(store) || '{}')
   for (const [key, value] of Object.entries(defaults)) {
     const v = saved[key]
+    if (key === 'labels' && !['auto', 'ps', 'xbox'].includes(v)) continue
     if (typeof v !== typeof value) continue
     if (typeof v === 'number' && (!Number.isInteger(v) || v < 0 || v > (key === 'graphics' ? 2 : 100)))
       continue

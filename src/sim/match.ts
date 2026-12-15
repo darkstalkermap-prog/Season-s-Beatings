@@ -225,9 +225,9 @@ export class Match implements GameState {
     target.damage += move.damage
     // Damage increases launch speed. Only melee swings inherit running momentum.
     const boost = action === 'light' || action === 'heavy' ? momentum * 0.09 : 0
-    const scaling = Math.min(1.05, 0.7 + 0.0038 * target.damage)
+    const scaling = Math.min(1.14, 0.72 + 0.0046 * target.damage)
     const speed = ((move.base + target.damage * move.growth + boost) * scaling) / stats.weight
-    target.vx = direction * speed
+    target.vx = direction * speed * 1.12
     target.vy = speed * move.slope
     target.grounded = false
     target.enter('hurt', Math.min(32, move.stun + Math.floor(target.damage / 9)))

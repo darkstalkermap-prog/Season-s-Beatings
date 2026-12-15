@@ -19,17 +19,20 @@ test.beforeEach(async ({ page }) => {
 test('preferences and keyboard rebinding survive reload, conflict is rejected', async ({ page }) => {
   await click(page, 'settings')
   await click(page, 'contrast')
+  await click(page, 'wide')
   await click(page, 'help')
   const jump = page.locator('[data-key="jump"][data-player="0"]')
   await jump.click()
   await page.keyboard.press('KeyD')
   await expect(page.locator('#toast')).toContainText('in use')
-  await page.keyboard.press('KeyQ')
-  await expect(jump).toHaveText('Q')
+  await page.keyboard.press('KeyZ')
+  await expect(jump).toHaveText('Z')
   await page.reload()
   await expect(page.locator('body')).toHaveClass(/contrast/)
+  await click(page, 'settings')
+  await expect(page.locator('[data-action=wide]')).toContainText('Full stage')
   await click(page, 'help')
-  await expect(jump).toHaveText('Q')
+  await expect(jump).toHaveText('Z')
   await click(page, 'reset')
   await expect(jump).toHaveText('W')
 })
@@ -39,7 +42,7 @@ test('local play, ranged hit, pause on blur, ring-out, rematch and menu', async 
   for (let i = 0; i < 3; i++) await click(page, 'stocks')
   await expect(page.locator('[data-action="stocks"]')).toContainText('1')
   await fight(page)
-  await page.keyboard.press('KeyK')
+  await page.keyboard.press('KeyE')
   await expect(page.locator('.status.p2 .damage span')).toHaveText('14')
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible()
@@ -111,4 +114,87 @@ test('standalone build renders real assets and starts a match with network disab
   } finally {
     await page.close()
   }
+})
+
+test('shared keyboard presets and PC mouse attacks work in a local match', async ({ page }) => {
+  await click(page, 'help')
+  await click(page, 'classic')
+  await expect(page.locator('[data-player="0"][data-key="ultimate"]')).toHaveText('Space')
+  await click(page, 'compact')
+  await page.reload()
+  await click(page, 'help')
+  await expect(page.locator('[data-player="1"][data-key="light"]')).toHaveText('H')
+  await expect(page.locator('[data-alias="jump"]')).toHaveText('Space')
+  await click(page, 'back')
+  await click(page, 'local')
+  await fight(page)
+  const approach = async () => {
+    await page.keyboard.down('KeyD')
+    await page.waitForFunction(() => {
+      const [a, b] = [...document.querySelectorAll('.marker')].map((el) => el.getBoundingClientRect().x)
+      return Math.abs(a - b) < 78
+    })
+    await page.keyboard.up('KeyD')
+  }
+  await approach()
+  await page.mouse.click(380, 280)
+  await expect(page.locator('.status.p2 .damage span')).toHaveText('9')
+  await approach()
+  await page.mouse.click(380, 280, { button: 'right' })
+  await expect(page.locator('.status.p2 .damage span')).toHaveText('27')
+})
+
+test('standard controller guide, local assignment, menu navigation and combat', async ({ page }) => {
+  await page.evaluate(() => {
+    const pad = {
+      id: 'Sony DualSense',
+      index: 0,
+      mapping: 'standard',
+      connected: true,
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+      axes: [0, 0, 0, 0],
+    }
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad], configurable: true })
+  })
+  const button = async (n: number, pressed: boolean) => {
+    await page.evaluate(
+      async ({ n, pressed }) => {
+        Object.assign(navigator.getGamepads()[0]!.buttons[n], { pressed })
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        )
+      },
+      { n, pressed },
+    )
+  }
+  const tap = async (n: number) => {
+    await button(n, true)
+    await button(n, false)
+  }
+  await click(page, 'help')
+  await click(page, 'padTab')
+  await expect(page.locator('.padGuide .row').first()).toContainText('PlayStation')
+  await button(3, true)
+  await expect(page.locator('.controller [data-pad="3"]')).toHaveClass(/lit/)
+  await button(3, false)
+  await click(page, 'alternate')
+  await expect(page.locator('.padGuide .row').filter({ hasText: 'Jump / double jump' })).toContainText('L1')
+  await click(page, 'assignment')
+  await page.locator('[data-deadzone]').focus()
+  await tap(15)
+  await expect(page.locator('.padGuide output')).toHaveText('40%')
+  await tap(1)
+  await tap(13)
+  await expect(page.locator('[data-action="local"]')).toBeFocused()
+  await tap(0)
+  await expect(page.locator('.hint')).toContainText('P1 controller')
+  await tap(0)
+  await expect(page.locator('.call')).toHaveText('Fight!')
+  await expect(page.locator('.p1 .ready span')).toContainText('R / ×')
+  await tap(3)
+  await expect(page.locator('.status.p2 .damage span')).toHaveText('14')
+  await tap(9)
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible()
+  await tap(9)
+  await expect(page.locator('.hud')).toBeVisible()
 })

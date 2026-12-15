@@ -6,6 +6,7 @@ const bulb = new T.OctahedronGeometry(1)
 const cylinder = new T.CylinderGeometry(1, 1, 1, 12)
 const button = new T.CylinderGeometry(1, 1, 1, 6)
 const cone = new T.ConeGeometry(1, 1, 10)
+const tip = new T.ConeGeometry(1, 1, 6)
 const flare = new T.PlaneGeometry(1, 1)
 
 /** Bake geometry, vertex lighting and distance haze once, avoiding a draw
@@ -89,7 +90,7 @@ export class WorkshopMesh {
   }
 
   barrel(color: number, x: number, y: number, z: number, r: number, h: number, angle = 0) {
-    this.stamp(cylinder, color, x, y, z, r, h, r, angle, 0, true)
+    this.stamp(r < 0.2 ? button : cylinder, color, x, y, z, r, h, r, angle, 0, true)
   }
 
   disc(color: number, x: number, y: number, z: number, r: number, d: number) {
@@ -97,11 +98,14 @@ export class WorkshopMesh {
   }
 
   cone(color: number, x: number, y: number, z: number, r: number, h: number, angle = 0) {
-    this.stamp(cone, color, x, y, z, r, h, r, angle, 0, true)
+    this.stamp(r < 0.4 ? tip : cone, color, x, y, z, r, h, r, angle, 0, true)
   }
 
   ring(color: number, x: number, y: number, z: number, r: number, tube: number, arc = Math.PI * 2) {
-    this.stamp(new T.TorusGeometry(r, tube, 6, 36, arc), color, x, y, z, 1, 1, 1, 0, 0, true)
+    // Keep the large arched window smooth. Distant baubles and machinery
+    // can use many fewer segments without losing their silhouettes.
+    const sides = r < 0.4 ? 10 : r < 3 ? 20 : 36
+    this.stamp(new T.TorusGeometry(r, tube, r < 3 ? 4 : 6, sides, arc), color, x, y, z, 1, 1, 1, 0, 0, true)
   }
 
   star(color: number, x: number, y: number, z: number, size: number) {
@@ -178,8 +182,10 @@ function workshopLight() {
         vec2 p = vec2(abs(world.x), world.y);
         vec3 tint = pigment;
         if (world.z < -2.5) {
+          p = (p - vec2(0., 1.3)) / 1.4;
           float bulbs = pool((p - vec2(10.9, 5.9)) * .5) + pool((p - vec2(4.5, 6.0)) * .65);
-          float fire = pool((p - vec2(10.8, -2.1)) * vec2(.32, .6));
+          float fire = pool((p - vec2(10.8, -2.1)) * vec2(.32, .6))
+            + pool((p - vec2(19.6, -.3)) * vec2(.58, .34));
           float ice = pool((p - vec2(8.0, 1.3)) * vec2(.4, .16));
           float fade = smoothstep(-6.5, -1.0, p.y) * (1.0 - smoothstep(3.5, 14.0, p.y));
           vec3 ambient = vec3(.25,.32,.53) + vec3(.12,.28,.6) * ice;
@@ -189,7 +195,7 @@ function workshopLight() {
           tint += vec3(.003,.006,.019);
         } else {
           float fade = smoothstep(-4.2, -.9, p.y) * .78 + .22;
-          float edge = pool((p - vec2(7.8, -.18)) * vec2(.74, 1.8));
+          float edge = pool((p - vec2(12.3, -.18)) * vec2(.74, 1.8));
           tint *= vec3(.87,.87,1.0) * fade + vec3(.43,.23,.04) * edge;
           if (pigment.r > .69 && pigment.g > .76 && pigment.b > .82) {
             float depth = p.y > 1.0 ? (world.z + .97) * 1.2 : (world.z + .37) * .62;

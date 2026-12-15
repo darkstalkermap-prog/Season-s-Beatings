@@ -97,7 +97,10 @@ export class Brawler implements Fighter {
   private launch(vy: number) {
     this.coyote = 0
     this.grounded = false
-    this.vy = vy
+    // Double jumps and recoveries from the upper tier should not self-KO.
+    // Launches from attacks still have enough headroom to cross the ceiling.
+    const room = Math.max(0, STAGE.blast.ceiling - this.y - 0.8)
+    this.vy = Math.min(vy, Math.sqrt(2 * GRAVITY * room))
     this.buffer.jump = 0
   }
 
@@ -111,9 +114,9 @@ export class Brawler implements Fighter {
       this.vx = 0
     }
     if (action === 'recovery') {
-      this.launch(16.5)
+      this.launch(17.3)
       this.recovery = false
-      this.vx = this.facing * 6
+      this.vx = this.facing * 7.5
     }
     emit(action, this.index)
   }
@@ -126,7 +129,7 @@ export class Brawler implements Fighter {
       b.dodge = 0
       this.dodgeWait = DODGE.cooldown
       if (!this.grounded) this.airDodge = false
-      this.vx = this.facing * 12.5
+      this.vx = this.facing * 13.5
       this.vy = 0
       this.enter('dodge', DODGE.duration)
       emit('dodge', this.index)
@@ -199,7 +202,7 @@ export class Brawler implements Fighter {
     if (rushing) {
       this.vx = this.facing * move.speed
     } else if (sliding) {
-      this.vx = this.facing * 12.5
+      this.vx = this.facing * 13.5
     } else if (this.action === 'hurt') {
       this.vx = approach(this.vx, 0, 4)
     } else if (charge && this.frame >= move.startup) {
@@ -222,7 +225,8 @@ export class Brawler implements Fighter {
     if (sliding || rushing || this.action === 'ultimate') this.vy = 0
     else this.vy = Math.max(this.vy - GRAVITY / HZ, -MAX_FALL)
     const nextY = this.y + this.vy / HZ
-    const land = landingY(this.x, this.y, nextY, this.drop > 0)
+    const skipPlatforms = this.drop > 0 || (this.down && !this.grounded && this.action !== 'hurt')
+    const land = landingY(this.x, this.y, nextY, skipPlatforms)
     // Pull up over a near miss when steering into the ledge, outside hitstun.
     const ledge =
       this.action !== 'hurt' &&

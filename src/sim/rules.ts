@@ -2,12 +2,14 @@ import type { Action, FighterId } from '../types'
 
 export const HZ = 60
 export const STAGE = {
-  edge: 8,
+  edge: 12.5,
   platforms: [
-    { left: -6.15, right: -2.65, y: 2.65 },
-    { left: 2.65, right: 6.15, y: 2.65 },
+    { left: -10.75, right: -6.25, y: 3.05 },
+    { left: 6.25, right: 10.75, y: 3.05 },
+    { left: -5.65, right: -1.25, y: 5.85 },
+    { left: 1.25, right: 5.65, y: 5.85 },
   ],
-  blast: { side: 15, floor: -6, ceiling: 11.5 },
+  blast: { side: 20, floor: -7, ceiling: 15 },
 }
 export const GRAVITY = 31
 export const MAX_FALL = 21
@@ -41,7 +43,7 @@ interface Stats {
 // prettier-ignore
 export const FIGHTERS: Record<FighterId, Stats> = {
   santa: {
-    run: 7.3, jump: 14.2, weight: 1.1, guard: 0.16,
+    run: 8.2, jump: 15.1, weight: 1.1, guard: 0.16,
     energy: { block: 14, heavyBonus: 5, streakBonus: 0 },
     moves: {
       light:    { startup: 4, active: 5, recovery: 11, damage: 9, reach: 1.7, height: 1.9, base: 4.6, growth: .102, slope: .71, stun: 10 },
@@ -49,11 +51,11 @@ export const FIGHTERS: Record<FighterId, Stats> = {
       special:  { startup: 10, active: 1, recovery: 24, damage: 14, reach: 1.55, height: 1.55, base: 6.8, growth: .109, slope: .83, stun: 14, kind: 'present' },
       recovery: { startup: 1, active: 13, recovery: 20, damage: 10, reach: 1.25, height: 2.5, base: 3.9, growth: .056, slope: 1.95, stun: 11 },
       grab:     { startup: 6, active: 4, recovery: 18, damage: 12, reach: 1.2, height: 1.6, base: 6.3, growth: .106, slope: .96, stun: 15 },
-      ultimate: { startup: 16, active: 32, recovery: 18, damage: 28, reach: 1.9, height: 2.5, base: 10.5, growth: .142, slope: .69, stun: 19, kind: 'charge', speed: 28 },
+      ultimate: { startup: 16, active: 38, recovery: 18, damage: 28, reach: 1.9, height: 2.5, base: 10.5, growth: .142, slope: .69, stun: 19, kind: 'charge', speed: 37.5 },
     },
   },
   krampus: {
-    run: 8.3, jump: 14.5, weight: 1, guard: .23,
+    run: 9.25, jump: 15.45, weight: 1, guard: .23,
     energy: { block: 9, heavyBonus: 0, streakBonus: 2 },
     moves: {
       light:    { startup: 5, active: 6, recovery: 12, damage: 10, reach: 2.05, height: 1.85, base: 4.3, growth: .101, slope: .73, stun: 11 },

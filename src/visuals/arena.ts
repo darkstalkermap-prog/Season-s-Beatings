@@ -111,6 +111,10 @@ function nutcracker(stage: Batch, x: number, y: number, z: number, coat: number)
     stage.barrel(gold, foot, y + 1.57, z, 0.39, 0.17)
     stage.barrel(coat, x + side, y + 3.07, z, 0.29, 2.05)
     stage.barrel(gold, x + side, y + 3.96, z, 0.37, 0.4)
+    for (let i = -1; i <= 1; i++) {
+      stage.barrel(brass, x + side + i * 0.18, y + 3.69, z + 0.31, 0.049, 0.25)
+      stage.disc(gold, x + side * 0.49, y + 2.85 + (i + 1) * 0.37, z + 0.93, 0.085, 0.065)
+    }
     stage.barrel(gold, x + side, y + 2.36, z, 0.32, 0.18)
     stage.ball(snow, x + side, y + 2.02, z, 0.35)
     stage.ball(snow, x + 0.72 * side, y + 4.88, z, 0.4, 0.7, 0.3)
@@ -127,6 +131,49 @@ function nutcracker(stage: Batch, x: number, y: number, z: number, coat: number)
   stage.barrel(gold, x, y + 6.89, z, 0.96, 0.16)
   stage.barrel(gold, x, y + 5.29, z, 0.96, 0.17)
   stage.star(gold, x, y + 6.03, z + 0.94, 0.42)
+  stage.barrel(iron, x, y + 5.14, z + 0.15, 1.03, 0.105)
+  stage.box(iron, x, y + 4.17, z + 0.81, 0.53, 0.23, 0.16)
+  for (let i = -1; i <= 1; i++) stage.box(snow, x + i * 0.145, y + 4.21, z + 0.91, 0.13, 0.13, 0.05)
+  const staff = x + 1.33 * Math.sign(x)
+  stage.barrel(iron, staff, y + 3.1, z + 0.18, 0.119, 6)
+  for (const offset of [1.84, 2.2, 5.85]) stage.barrel(gold, staff, y + offset, z + 0.18, 0.15, 0.15)
+  stage.ball(gold, staff, y + 6.24, z + 0.18, 0.29)
+  stage.cone(berries, staff, y + 6.65, z + 0.18, 0.21, 0.52)
+}
+
+/** Beyond the main bay sit two toy railcars ready for the loading lift. */
+function loadingBay(stage: Batch, glow: Batch, s: number) {
+  const x = 19.6 * s
+  stage.box(0x301f35, x, 1, -7.6, 5.5, 10, 0.4)
+  stage.ring(0x895539, x, 4, -7.6, 2.76, 0.22, Math.PI)
+  for (let i = -2; i <= 2; i++) {
+    const y = 3.1 + Math.sqrt(7.4 - (i * 1.05) ** 2)
+    stage.barrel(0x925a3d, x + i * 1.05, y - 2, -7.1, 0.29, 4)
+    stage.barrel(gold, x + i * 1.05, y - 0.12, -7.1, 0.33, 0.22)
+    stage.disc(iron, x + i * 1.05, y - 0.63, -6.85, 0.21, 0.13)
+  }
+  stage.box(0x962844, x, -1.79, -5.34, 5.8, 1.8, 2.1)
+  for (const h of [-2.54, -0.95]) stage.box(brass, x, h, -5.34, 6, 0.2, 2.25)
+  stage.star(gold, x, -1.73, -4.17, 0.48)
+  for (const a of [-1, 1]) {
+    const wheel = x + 1.75 * a
+    stage.disc(iron, wheel, -2.94, -4.28, 0.8, 0.24)
+    stage.ring(brass, wheel, -2.94, -4.03, 0.66, 0.085)
+    stage.disc(gold, wheel, -2.94, -3.97, 0.26, 0.23)
+    gift(stage, wheel, -0.8, -5.5, 1.42, a < 0 ? 0x167c60 : 0x30799b, gold)
+    bulb(stage, glow, x + 2.5 * a, -1.62, -4.1, 0.15, 0xffbd49)
+  }
+  gift(stage, x, -0.8, -5.5, 1.88, berries, snow)
+}
+
+function bell(stage: Batch, glow: Batch, x: number, top: number, length: number) {
+  const y = top - length
+  stage.barrel(brass, x, top - length / 2, -6.5, 0.05, length)
+  stage.ring(gold, x, y, -6.5, 0.18, 0.06)
+  stage.cone(gold, x, y - 0.51, -6.5, 0.62, 0.93)
+  stage.barrel(brass, x, y - 0.91, -6.5, 0.63, 0.19)
+  stage.ball(gold, x, y - 0.45, -6.5, 0.37)
+  bulb(stage, glow, x, y - 1.05, -6.5, 0.14, 0xffca54)
 }
 
 function workshop(stage: Batch, glow: Batch) {
@@ -176,6 +223,17 @@ function workshop(stage: Batch, glow: Batch) {
     }
     for (const y of [-3.58, 5.56, 7]) stage.barrel(gold, 16.68 * s, y, -6.24, 0.49, 0.32)
     tree(stage, glow, 9.45 * s, -3.8, -6.58)
+    loadingBay(stage, glow, s)
+    for (const [offset, length] of [
+      [3.24, 1.28],
+      [5.15, 1.83],
+      [14.7, 1.58],
+      [18.72, 2.3],
+    ])
+      bell(stage, glow, offset * s, 9.8, length)
+    stage.box(0x4b2632, s * 7.1, 12.06, -8.63, 14.2, 0.85, 0.45)
+    stage.box(brass, s * 7.1, 11.72, -8.59, 14.2, 0.14, 0.54)
+    swag(stage, glow, s * 6.11, 13.3, -8.11, 12.2, 1.68, 0.15)
     nutcracker(stage, 12.79 * s, -3.8, -5.85, s < 0 ? berries : 0x3785bc)
     for (let i = 0; i < 12; i++) {
       const color = [0x3888b1, berries, 0x009570, 0xaf3368][i % 4]
@@ -213,11 +271,13 @@ function gear(group: T.Group, x: number, y: number, z: number, r: number) {
 }
 
 function platforms(stage: Batch, glow: Batch) {
-  stage.box(iron, 0, -0.8, -0.36, 15.95, 1.48, 3)
-  stage.box(0x933832, 0, -1.64, -0.36, 15.5, 0.64, 3)
-  stage.box(gold, 0, -1.4, -0.36, 15.7, 0.16, 3.09)
-  stage.box(brass, 0, -1.99, -0.36, 15.2, 0.19, 3)
-  for (let i = -10; i <= 10; i++) {
+  const width = STAGE.edge * 2
+  stage.box(iron, 0, -0.8, -0.36, width - 0.05, 1.48, 3)
+  stage.box(0x933832, 0, -1.64, -0.36, width - 0.5, 0.64, 3)
+  stage.box(gold, 0, -1.4, -0.36, width - 0.3, 0.16, 3.09)
+  stage.box(brass, 0, -1.99, -0.36, width - 0.8, 0.19, 3)
+  const rollers = Math.floor((STAGE.edge - 0.49) / 0.72)
+  for (let i = -rollers; i <= rollers; i++) {
     stage.disc(0x94502e, i * 0.72, -0.855, 1.18, 0.34, 0.13)
     stage.disc(brass, i * 0.72, -0.855, 1.27, 0.26, 0.08)
     stage.disc(gold, i * 0.72, -0.855, 1.314, 0.109, 0.058)
@@ -227,11 +287,12 @@ function platforms(stage: Batch, glow: Batch) {
       stage.disc(0x683721, i * 0.72 + Math.sin(a) * 0.18, -0.855 + Math.cos(a) * 0.18, 1.31, 0.041, 0.023)
     }
   }
-  stage.box(0x87462d, 0, -0.39, -0.37, 16.16, 0.3, 3.1)
-  stage.box(gold, 0, -0.48, -0.37, 16.22, 0.11, 3.18)
-  stage.box(0x92c4e9, 0, -0.21, -0.37, 16.28, 0.16, 3.26)
-  stage.box(snow, 0, -0.106, -0.37, 16.23, 0.212, 3.22)
-  for (let i = -22; i <= 22; i++) {
+  stage.box(0x87462d, 0, -0.39, -0.37, width + 0.16, 0.3, 3.1)
+  stage.box(gold, 0, -0.48, -0.37, width + 0.22, 0.11, 3.18)
+  stage.box(0x92c4e9, 0, -0.21, -0.37, width + 0.28, 0.16, 3.26)
+  stage.box(snow, 0, -0.106, -0.37, width + 0.23, 0.212, 3.22)
+  const drifts = Math.floor(STAGE.edge / 0.359)
+  for (let i = -drifts; i <= drifts; i++) {
     const h = 0.09 + 0.12 * Math.cos(i * 4.5) ** 2
     stage.ball(snow, i * 0.359, -0.177, 1.2, 0.37, h, 0.15)
     if (Math.abs(i) % 4 === 3) {
@@ -244,23 +305,32 @@ function platforms(stage: Batch, glow: Batch) {
   for (const { left, right, y } of STAGE.platforms) {
     const x = (left + right) / 2,
       width = right - left
+    const high = y > 4,
+      trim = high ? 0x95e8ff : gold
     stage.box(iron, x, y - 0.33, -0.97, width - 0.22, 0.2, 1.54)
-    stage.box(0xa33139, x, y - 0.255, -0.97, width - 0.07, 0.21, 1.56)
-    stage.box(gold, x, y - 0.33, -0.97, width - 0.01, 0.097, 1.62)
+    stage.box(high ? 0x194682 : 0xa33139, x, y - 0.255, -0.97, width - 0.07, 0.21, 1.56)
+    stage.box(trim, x, y - 0.33, -0.97, width - 0.01, 0.097, 1.62)
     stage.box(0x8abbe3, x, y - 0.17, -0.97, width + 0.05, 0.13, 1.66)
     stage.box(snow, x, y - 0.068, -0.97, width + 0.07, 0.136, 1.67)
     const count = Math.max(1, Math.round(width * 2))
     for (let i = 0; i < count; i++) {
       const px = left + (width * (i + 0.5)) / count
       stage.ball(snow, px, y - 0.094, -0.16, 0.286, 0.09, 0.129)
-      bulb(stage, glow, px, y - 0.335, -0.143, 0.052, 0xffca56)
+      bulb(stage, glow, px, y - 0.335, -0.143, 0.052, high ? 0x66edff : 0xffca56)
     }
-    for (const side of [left + 0.17, right - 0.17]) stage.disc(gold, side, y - 0.281, -0.13, 0.129, 0.145)
+    for (const side of [left + 0.17, right - 0.17]) stage.disc(trim, side, y - 0.281, -0.13, 0.129, 0.145)
   }
   for (const s of [-1, 1]) {
-    swag(stage, glow, 3.73 * s, -1.34, 1.47, 7.4, 0.84, 0.166)
-    stage.box(brass, s * 7.72, -1.06, 1.18, 0.52, 1.14, 0.26)
-    stage.disc(gold, s * 7.72, -0.89, 1.37, 0.15, 0.18)
+    const span = (STAGE.edge - 0.5) / 2
+    for (const offset of [0.5, 1.5]) swag(stage, glow, span * offset * s, -1.34, 1.47, span, 0.77, 0.166)
+    stage.disc(iron, s * span, -1.49, 1.8, 0.54, 0.19)
+    stage.disc(brass, s * span, -1.49, 1.92, 0.47, 0.22)
+    stage.star(gold, s * span, -1.49, 2.08, 0.34)
+    stage.box(0x79352b, s * 8.4, -3.31, -0.3, 0.84, 9, 1, -0.87 * s)
+    stage.box(0x522532, s * 10.64, -6.31, -0.9, 0.84, 10, 1)
+    stage.box(0xb47731, s * 10.64, -5.6, -0.9, 1.08, 0.41, 1.29)
+    stage.box(brass, s * (STAGE.edge - 0.28), -1.06, 1.18, 0.52, 1.14, 0.26)
+    stage.disc(gold, s * (STAGE.edge - 0.28), -0.89, 1.37, 0.15, 0.18)
     stage.box(0x79352b, s * 3.9, -3.31, -0.3, 0.84, 9, 1, -0.87 * s)
     stage.box(0x522532, s * 6, -6.31, -0.9, 0.84, 10, 1)
     stage.box(0xb47731, s * 6, -5.6, -0.9, 1.08, 0.41, 1.29)
@@ -281,22 +351,30 @@ export function createArena() {
   const room = new Batch(0.52)
   const deck = new Batch()
   const halos = new Batch()
-  workshop(room, halos)
+  const windows = new T.Group()
+  const windowGlows = new Batch()
+  workshop(room, windowGlows)
   platforms(deck, halos)
   const light = halos.mesh()
+  const fairyLights = windowGlows.mesh()
   const cogs: T.Mesh[] = []
   for (const s of [-1, 1]) {
     cogs.push(gear(root, s * 5.7, -2.96, 0.77, 1.52), gear(root, s * 3.27, -3.68, 0.75, 1.02))
-    cogs.push(gear(root, s * 8.31, -5.85, -4.28, 2.21), gear(root, s * 10.04, 6.7, -7.88, 2.06))
+    cogs.push(gear(root, s * 10.64, -2.96, 0.77, 1.52), gear(root, s * 8.22, -3.68, 0.75, 1.02))
+    cogs.push(gear(windows, s * 8.31, -5.85, -4.28, 2.21), gear(windows, s * 10.04, 6.7, -7.88, 2.06))
   }
-  root.add(workshopSky(), room.mesh(), deck.mesh(), light)
+  windows.add(workshopSky(), room.mesh(), fairyLights)
+  windows.scale.set(1.4, 1.4, 1)
+  windows.position.y = 1.3
+  root.add(windows, deck.mesh(), light)
   return {
     root,
     update(time: number, reduced: boolean) {
       if (reduced) {
-        light.material.opacity = 0.5
+        fairyLights.material.opacity = light.material.opacity = 0.5
         return
       }
+      fairyLights.material.opacity = 0.59 + 0.05 * Math.cos(time * 2)
       light.material.opacity = 0.71 + 0.09 * Math.sin(time * 3.5)
       for (let i = 0; i < cogs.length; i++) cogs[i].rotation.z = (i % 2 ? -0.5 : 0.34) * time
     },

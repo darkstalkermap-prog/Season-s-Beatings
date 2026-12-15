@@ -45,6 +45,7 @@ function duel(first: FighterId = 'santa', second: FighterId = 'krampus') {
 test('jump through a platform from below, land, drop through and run back across the deck', () => {
   const game = start()
   const [santa] = game.fighters
+  santa.x = -8.5
   const events = play(game, 48, { jump: true })
   assert.deepEqual(
     events.map((e) => e.type),
@@ -55,7 +56,7 @@ test('jump through a platform from below, land, drop through and run back across
   play(game, 30, { down: true })
   assert.equal(santa.y, 0)
   assert.equal(santa.action, 'crouch')
-  play(game, 30, { right: true })
+  play(game, 55, { right: true })
   assert.ok(santa.x > -2)
   assert.equal(santa.action, 'run')
 })
@@ -186,7 +187,7 @@ test('KO costs a stock, respawn resets damage and protects until the first attac
   const game = start()
   const [santa, foe] = game.fighters
   santa.damage = 82
-  const events = play(game, 128, { left: true })
+  const events = play(game, 164, { left: true })
   assert.ok(events.some((e) => e.type === 'ko'))
   assert.ok(events.some((e) => e.type === 'respawn'))
   assert.equal(santa.stocks, 2)
@@ -216,8 +217,8 @@ test('a high-damage smash wins and further ticks cannot change results', () => {
 
 test('simultaneous last-stock ring-outs give both players a sudden-death stock at 100%', () => {
   const game = start({ stocks: 1 })
-  game.fighters[0].x = -16
-  game.fighters[1].x = 16
+  game.fighters[0].x = -STAGE.blast.side - 1
+  game.fighters[1].x = STAGE.blast.side + 1
   play(game, 60)
   assert.equal(game.winner, null)
   for (const fighter of game.fighters) {
@@ -263,7 +264,7 @@ test('body separation keeps grounded fighters on the upper platform at either ed
 test('an air dodge pauses the fall only once and an offstage jump-special can save a stock', () => {
   const game = start()
   const [santa] = game.fighters
-  santa.x = -10.2
+  santa.x = -STAGE.edge - 2.2
   santa.y = -2
   santa.grounded = false
   santa.doubleJump = false
@@ -286,4 +287,79 @@ test('an air dodge pauses the fall only once and an offstage jump-special can sa
   // The ordinary dodge cooldown has expired but this fighter hasn't landed yet.
   assert.ok(!play(game, 1, { dodge: true }).some((e) => e.type === 'dodge'))
   assert.ok(santa.vy < 0)
+})
+
+test('both fighters reach the high tier from spawn, descend to the wings and jump back up', () => {
+  const game = start()
+  const [santa, krampus] = game.fighters
+  assert.deepEqual([santa.x, krampus.x], [-4.4, 4.4])
+  play(game, 24, { jump: true }, { jump: true })
+  play(game, 1)
+  play(game, 55, { jump: true }, { jump: true })
+  assert.ok(santa.grounded && krampus.grounded)
+  assert.deepEqual([santa.y, krampus.y], [5.85, 5.85])
+  play(game, 6, { left: true }, { right: true })
+  play(game, 1, { down: true, left: true }, { down: true, right: true })
+  play(game, 25, { left: true }, { right: true })
+  play(game, 12)
+  assert.deepEqual([santa.y, krampus.y], [3.05, 3.05])
+  play(game, 34, { jump: true, right: true }, { jump: true, left: true })
+  play(game, 18)
+  assert.deepEqual([santa.y, krampus.y], [5.85, 5.85])
+})
+
+test('CPU can pursue a stationary opponent on each passable ledge and drop to the deck', () => {
+  for (const cpu of ['easy', 'normal', 'hard', 'expert'] as const) {
+    for (const id of ['santa', 'krampus'] as const) {
+      for (const platform of STAGE.platforms) {
+        const game = start({ cpu, fighters: ['santa', id], seed: 123 })
+        const [player, bot] = game.fighters
+        player.x = (platform.left + platform.right) / 2
+        player.y = platform.y
+        const trace = play(game, HZ * 12)
+        assert.ok(trace.some((e) => e.player === 1 && e.type === 'jump'))
+        assert.ok(trace.some((e) => e.player === 0 && (e.type === 'hit' || e.type === 'smash')))
+        assert.ok(bot.stocks === 3)
+      }
+    }
+  }
+  const corner = start({ cpu: 'easy' })
+  corner.fighters[0].x = STAGE.edge - 1
+  corner.fighters[1].x = 10
+  corner.fighters[1].y = 3.05
+  play(corner, 30)
+  assert.equal(corner.fighters[1].y, 0)
+})
+
+test('the sleigh reaches across the full deck and stops inside its edge', () => {
+  const game = start()
+  const [source, target] = game.fighters
+  source.x = -STAGE.edge + 0.1
+  target.x = STAGE.edge - 0.1
+  source.energy = 100
+  play(game, 90, { ultimate: true })
+  assert.equal(target.damage, FIGHTERS.santa.moves.ultimate.damage)
+  assert.ok(source.x > STAGE.edge - 2 && source.x < STAGE.edge)
+  assert.ok(source.grounded)
+})
+
+test('stacking jumps and a recovery above the highest ledge cannot self-KO, but strong hits still launch through the ceiling', () => {
+  const game = start({ stocks: 1 })
+  const [a, b] = game.fighters
+  a.y = 5.85
+  play(game, 25, { jump: true })
+  play(game, 1)
+  play(game, 25, { jump: true })
+  play(game, 1)
+  play(game, 100, { jump: true, special: true })
+  assert.equal(a.stocks, 1)
+  assert.equal(game.winner, null)
+  a.x = 3
+  a.y = 5.85
+  b.x = 4.5
+  b.y = 5.85
+  b.damage = 150
+  const trace = play(game, 90, { grab: true })
+  assert.ok(trace.some((e) => e.type === 'ko' && e.y > STAGE.blast.ceiling))
+  assert.equal(game.winner, 0)
 })

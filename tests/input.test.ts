@@ -5,6 +5,7 @@ import { Controls, keyLabel } from '../src/input'
 function controller(index: number) {
   return {
     index,
+    id: 'Xbox Wireless Controller',
     mapping: 'standard',
     connected: true,
     axes: [0, 0],
@@ -51,22 +52,24 @@ test('held movement and fast attack taps are sampled independently for both keyb
 test('focus loss clears held and tapped keys and ignores OS auto-repeat', () => {
   const { host, key } = devices()
   const controls = new Controls(host)
-  key('KeyU', true)
+  key('KeyQ', true)
   key('Space', true)
   key('Space', false)
   host.dispatchEvent(new Event('blur'))
-  key('KeyU', true, true)
+  key('KeyQ', true, true)
   assert.equal(Object.values(controls.sample(false)[0]).some(Boolean), false)
 })
 
 test('bindings are unique across both players and survive reload and reset', () => {
   const { host, key } = devices()
   const controls = new Controls(host)
+  controls.setLayout('classic')
   assert.ok(!controls.bind(1, 'grab', 'KeyK'))
   assert.ok(!controls.bind(0, 'grab', 'KeyK'))
   assert.ok(!controls.bind(0, 'grab', 'Escape'))
   assert.ok(!controls.bind(0, 'grab', 'F5'))
-  assert.ok(!controls.bind(0, 'grab', 'ShiftLeft'))
+  assert.ok(controls.bind(1, 'dodge', 'ShiftRight'))
+  assert.ok(!controls.bind(0, 'dodge', 'ShiftRight'))
   assert.equal(controls.key(0, 'grab'), 'KeyO')
   assert.ok(controls.bind(0, 'grab', 'KeyQ'))
   assert.ok(controls.bind(1, 'grab', 'KeyO'))
@@ -86,10 +89,10 @@ test('bindings are unique across both players and survive reload and reset', () 
 test('missing browser APIs or invalid saved bindings still permit play', () => {
   const { host, storage, key } = devices()
   const controls = new Controls(host)
-  controls.bind(0, 'jump', 'KeyR')
+  controls.bind(0, 'jump', 'KeyZ')
   const [[name, value]] = storage
   const invalid = JSON.parse(value)
-  invalid[1].jump = invalid[0].jump
+  invalid.bindings[1].jump = invalid.bindings[0].jump
   storage.set(name, JSON.stringify(invalid))
   assert.equal(new Controls(host).key(0, 'jump'), 'KeyW')
   storage.set(name, '{')
@@ -105,8 +108,8 @@ test('missing browser APIs or invalid saved bindings still permit play', () => {
     },
   })
   const fallback = new Controls(host)
-  assert.ok(fallback.bind(0, 'jump', 'KeyR'))
-  key('KeyR', true)
+  assert.ok(fallback.bind(0, 'jump', 'KeyZ'))
+  key('KeyZ', true)
   assert.equal(fallback.pads(), 0)
   assert.equal(fallback.sample(false)[0].jump, true)
 })
@@ -202,4 +205,158 @@ test('menu buttons are edge-triggered and held confirm does not cause an opening
   assert.equal(controls.menu(), 'pause')
   pad.buttons[1].pressed = true
   assert.equal(controls.menu(), 'back')
+})
+
+test('PC default combines keyboard, extra shortcuts, and buffered mouse input', () => {
+  const { host, key } = devices()
+  const controls = new Controls(host)
+  assert.equal(controls.layout(), 'pc')
+  for (const [action, code] of [
+    ['left', 'KeyA'],
+    ['right', 'KeyD'],
+    ['jump', 'KeyW'],
+    ['down', 'KeyS'],
+    ['light', 'KeyJ'],
+    ['heavy', 'KeyL'],
+    ['special', 'KeyK'],
+    ['block', 'KeyQ'],
+    ['dodge', 'ShiftLeft'],
+    ['grab', 'KeyF'],
+    ['ultimate', 'KeyR'],
+  ] as const) {
+    assert.equal(controls.key(0, action), code)
+    key(code, true)
+    key(code, false)
+    const [p1] = controls.sample(false)
+    assert.deepEqual(
+      Object.keys(p1).filter((k) => p1[k as keyof typeof p1]),
+      [action],
+    )
+  }
+  assert.deepEqual(controls.aliases('jump'), ['Space'])
+  assert.deepEqual(controls.aliases('special'), ['E'])
+  assert.deepEqual(controls.aliases('light'), ['LMB'])
+  assert.deepEqual(controls.aliases('heavy'), ['RMB'])
+  key('Space', true)
+  key('KeyE', true)
+  controls.mouse(0, true)
+  controls.mouse(0, false)
+  controls.mouse(2, true)
+  const [p1] = controls.sample(false)
+  assert.ok(p1.jump && p1.light && p1.heavy && p1.special && !p1.ultimate)
+  const [next] = controls.sample(false)
+  assert.ok(!next.light && next.heavy)
+  host.dispatchEvent(new Event('blur'))
+  assert.equal(Object.values(controls.sample(false)[0]).some(Boolean), false)
+})
+
+test('explicit bindings override shortcut aliases across both keyboards', () => {
+  const { host, key } = devices()
+  const controls = new Controls(host)
+  assert.ok(controls.bind(1, 'light', 'Space'))
+  assert.ok(controls.bind(0, 'block', 'KeyE'))
+  const saved = new Controls(host)
+  assert.deepEqual(saved.aliases('jump'), [])
+  assert.deepEqual(saved.aliases('special'), [])
+  key('Space', true)
+  key('KeyE', true)
+  const [p1, p2] = saved.sample(true)
+  assert.ok(!p1.jump && !p1.special && p1.block && p2.light)
+  assert.ok(saved.bind(1, 'light', 'KeyT'))
+  assert.deepEqual(saved.aliases('jump'), ['Space'])
+  saved.reset()
+  assert.deepEqual(saved.aliases('special'), ['E'])
+})
+
+test('classic keeps original controls without aliases and restores saved v1 remaps', () => {
+  const { host, storage, key } = devices()
+  const controls = new Controls(host)
+  controls.setLayout('classic')
+  assert.equal(controls.key(0, 'block'), 'KeyU')
+  assert.equal(controls.key(0, 'dodge'), 'KeyI')
+  assert.equal(controls.key(0, 'grab'), 'KeyO')
+  assert.equal(controls.key(0, 'ultimate'), 'Space')
+  controls.mouse(0, true)
+  key('KeyE', true)
+  key('Space', true)
+  const [p1] = controls.sample(false)
+  assert.ok(!p1.jump && !p1.light && !p1.special && p1.ultimate)
+  controls.bind(0, 'block', 'KeyC')
+  const [[name, value]] = storage
+  storage.delete(name)
+  storage.set('seasons-beatings.bindings.v1', JSON.stringify(JSON.parse(value).bindings))
+  const restored = new Controls(host)
+  assert.equal(restored.layout(), 'classic')
+  assert.equal(restored.key(0, 'block'), 'KeyC')
+  assert.deepEqual(restored.aliases('special'), [])
+  restored.reset()
+  assert.equal(restored.key(0, 'block'), 'KeyU')
+  restored.setLayout('compact')
+  const compact = new Controls(host)
+  assert.equal(compact.layout(), 'compact')
+  key('KeyY', true)
+  key('KeyH', true)
+  key('KeyN', true)
+  key('KeyQ', true)
+  const [first, second] = compact.sample(true)
+  assert.ok(first.block && !first.special)
+  assert.ok(second.special && second.light && second.ultimate && !second.block)
+})
+
+test('pad presets match device labels, keep A for menus, and support LB+RB on both', () => {
+  const { host, pads } = devices()
+  const controls = new Controls(host)
+  const pad = controller(2)
+  pads.push(null, null, pad, { ...controller(3), id: 'DualSense Wireless Controller' })
+  assert.equal(controls.padStyle(0), 'xbox')
+  assert.equal(controls.padStyle(1), 'ps')
+  assert.equal(controls.padLabel('jump', 'xbox'), 'A')
+  assert.equal(controls.padLabel('ultimate', 'ps'), 'L1')
+  pad.buttons[4].pressed = true
+  assert.ok(controls.sample(false)[0].ultimate)
+  pad.buttons[4].pressed = false
+  controls.setPadLayout('alternate')
+  const alternate = new Controls(host)
+  assert.equal(alternate.padLabel('jump', 'xbox'), 'LB')
+  assert.equal(alternate.padLabel('jump', 'ps'), 'L1')
+  assert.equal(alternate.padLabel('ultimate', 'xbox'), 'A')
+  pad.buttons[0].pressed = true
+  assert.equal(alternate.menu(), 'accept')
+  assert.ok(alternate.sample(false)[0].ultimate)
+  pad.buttons[0].pressed = false
+  pad.buttons[4].pressed = true
+  const [jump] = alternate.sample(false)
+  assert.ok(jump.jump && !jump.ultimate)
+  pad.buttons[5].pressed = true
+  const [combo] = alternate.sample(false)
+  assert.ok(combo.ultimate && !combo.grab && !combo.jump)
+  pad.buttons[5].pressed = false
+  assert.equal(alternate.sample(false)[0].jump, false)
+})
+
+test('deadzone and local single-pad routing are bounded and persist independently of keyboard resets', () => {
+  const { host, pads } = devices()
+  const controls = new Controls(host)
+  const pad = controller(0)
+  pads.push(pad)
+  assert.equal(controls.singlePad(), 1)
+  controls.setDeadzone(0)
+  assert.equal(controls.deadzone(), 0.15)
+  controls.setDeadzone(1)
+  assert.equal(controls.deadzone(), 0.55)
+  controls.setDeadzone(0.45)
+  controls.setSinglePad(0)
+  controls.setSinglePad(2)
+  controls.reset()
+  const saved = new Controls(host)
+  assert.equal(saved.deadzone(), 0.45)
+  assert.equal(saved.singlePad(), 0)
+  pad.axes[0] = -0.4
+  assert.equal(saved.sample(true)[0].left, false)
+  pad.axes[0] = -0.5
+  const [p1, p2] = saved.sample(true)
+  assert.ok(p1.left && !p2.left)
+  pads.push(controller(1))
+  pads[1]!.axes[0] = 0.7
+  assert.ok(saved.sample(true)[1].right)
 })

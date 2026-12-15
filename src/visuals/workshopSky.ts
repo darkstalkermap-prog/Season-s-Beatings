@@ -60,7 +60,7 @@ export function workshopSky() {
       polygon('#d7ffffcc', x, y - 0.16, x + 0.026, y, x, y + 0.16, x - 0.026, y)
     }
   }
-  const moonX = -2.28,
+  const moonX = 0,
     moonY = 4.38
   const moon = ctx.createRadialGradient(moonX, moonY, 1.24, moonX, moonY, 6)
   moon.addColorStop(0, '#b1e9ffb0')

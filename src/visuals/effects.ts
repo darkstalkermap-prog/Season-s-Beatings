@@ -326,7 +326,7 @@ export class Effects {
         tint = actor.id === 'santa' ? ice : ember
         // Keep the knock-out starburst visible inside the camera's margins.
         x = Math.sign(x) * min(abs(x), STAGE.edge + 2)
-        y = min(7, max(-2.7, y))
+        y = min(STAGE.blast.ceiling - 2.6, max(STAGE.blast.floor + 2.4, y))
         break
       default:
         return
@@ -366,10 +366,10 @@ export class Effects {
     sleigh.visible = chains.visible = false
     if (action === 'block') {
       // Rim-lit bubble with an asymmetric glint on the defending side.
-      const radius = 1.225 + 0.025 * sin(time * 6)
-      s.arc(x, y + 0.08, 1, radius, radius, 0x238ffd, 0.39)
-      s.arc(x, y + 0.08, 1, radius, 0.105, ice, 0.94)
-      s.arc(x, y + 0.08, 1, radius - 0.074, 0.078, white, 0.88, facing > 0 ? 0.29 : 1.91, 0.91, 1, true)
+      const radius = 1.43 + 0.025 * sin(time * 6)
+      s.arc(x, y + 0.22, 1, radius, radius, 0x238ffd, 0.39)
+      s.arc(x, y + 0.22, 1, radius, 0.105, ice, 0.94)
+      s.arc(x, y + 0.22, 1, radius - 0.074, 0.078, white, 0.88, facing > 0 ? 0.29 : 1.91, 0.91, 1, true)
       return
     }
     if (action === 'dodge' && frame < DODGE.safeFrames) {

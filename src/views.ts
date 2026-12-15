@@ -1,5 +1,6 @@
-import type { FighterId, Input, Difficulty } from './types'
-import { Controls, keyLabel } from './input'
+import type { FighterId, Difficulty } from './types'
+import { Controls } from './input'
+import { guide } from './guide'
 import { prefs, quality } from './preferences'
 import { icon, type Icon } from './icons'
 
@@ -26,7 +27,7 @@ export function home() {
     </nav>
   </section>
   <button class="studio" data-action="credits" title="Credits">${icon('snow')} Slop Game Studios</button>
-  <div class="version">v0.1.0</div>${tools()}`
+  <div class="version">v0.2.0</div>${tools()}`
 }
 
 export const names = { santa: 'Santa Claus', krampus: 'Krampus' }
@@ -61,8 +62,9 @@ export function select(
   fighter: FighterId,
   stocks: number,
   difficulty: Difficulty,
-  pads: number,
+  controls: Controls,
 ) {
+  const pads = controls.pads()
   const opponent = local ? 'P2' : 'CPU'
   const touch = matchMedia('(pointer:coarse)').matches
   function card(id: FighterId) {
@@ -88,7 +90,23 @@ export function select(
       ${local ? '' : choice('difficulty', 'CPU', difficulty, 'settings')}
     </div>
     ${button('start', 'Fight!', 'swords', true)}
-    <button class="hint" data-action="help">${icon('pad')} ${local ? (pads >= 2 ? 'Two controllers connected' : pads ? (touch ? 'P1 touch · P2 controller' : 'P1 keyboard · P2 controller') : touch ? 'P2 requires keyboard or controller' : 'Shared keyboard') : pads ? 'Controller connected' : touch ? 'Touch controls' : 'Keyboard'} · View controls</button>
+    <button class="hint" data-action="help">${icon(pads ? 'pad' : 'keyboard')} ${
+      local
+        ? pads >= 2
+          ? 'Two controllers connected'
+          : pads
+            ? `P${2 - controls.singlePad()} keyboard · P${1 + controls.singlePad()} controller`
+            : touch
+              ? 'P2 requires keyboard or controller'
+              : 'Shared keyboard'
+        : pads
+          ? 'Controller connected'
+          : touch
+            ? 'Touch controls'
+            : controls.layout() === 'classic'
+              ? 'Classic keyboard'
+              : 'Keyboard + mouse'
+    } · View controls</button>
   </section>${back()}${tools()}`
 }
 
@@ -97,49 +115,8 @@ function panel(heading: string, contents: string) {
     <header><h1>${heading}</h1>${round('back', 'Close', 'close')}</header>
     ${contents}</section></div>`
 }
-const keys: [keyof Input, string, string][] = [
-  ['left', 'Move left', '←'],
-  ['right', 'Move right', '→'],
-  ['jump', 'Jump twice', 'A'],
-  ['down', 'Crouch / drop', '↓'],
-  ['light', 'Light attack', 'X'],
-  ['heavy', 'Heavy attack', 'B'],
-  ['special', 'Special', 'Y'],
-  ['block', 'Block', 'LT'],
-  ['dodge', 'Dodge', 'RT'],
-  ['grab', 'Grab & throw', 'RB'],
-  ['ultimate', 'Ultimate', 'LB + RB'],
-]
-export function help(controls: Controls) {
-  const key = (p: number, id: keyof Input) => keyLabel(controls.key(p, id))
-  return panel(
-    'How to play',
-    `
-    <p class="intro">Build up your rival’s damage to launch them farther. Knock them out of the workshop to take a life. Last fighter standing wins!</p>
-    ${matchMedia('(pointer:coarse)').matches ? '<p class="touchGuide">Touch controls are for P1. Use Skill for your special and Ult for your ultimate. P2 needs a controller or keyboard.</p>' : ''}
-    <div class="guide">
-    <div>
-      <div class="row"><b>Move</b><b>P1</b><b>P2</b><b>Pad</b></div>
-      ${keys
-        .map(
-          ([action, label, pad]) => `<div class="row"><span>${label}</span>
-        ${[0, 1].map((p) => `<button data-action="bind" data-player="${p}" data-key="${action}" aria-label="Rebind P${p + 1} ${label}">${key(p, action)}</button>`).join('')}
-        <span>${pad}</span></div>`,
-        )
-        .join('')}
-    </div>
-    <aside>
-      <h3>Off the edge?</h3>
-      <p>Steer back and double jump. Hold jump and press special for one extra lift before landing.</p>
-      <h3>Break their guard</h3>
-      <p>Block on the ground to soften hits. Grabs and ultimates beat blocks. Dodge through them instead.</p>
-      <h3>Festive Energy</h3>
-      <p>Trade hits, block or dodge to fill the meter. Unleash Santa’s dash or Krampus’s area blast when it glows.</p>
-      <h3>Pause</h3>
-      <p>Press Esc or Start. In Local Versus, a single gamepad controls P2. With two, each player gets one.</p>
-    </aside></div>
-    <div class="panelFoot"><span>Click a key to rebind it.</span><button class="link" data-action="reset">Reset keys</button></div>`,
-  )
+export function help(controls: Controls, pad: boolean) {
+  return panel('How to play', guide(controls, pad))
 }
 export function settings() {
   function toggle(key: 'shake' | 'reduce' | 'contrast' | 'fps' | 'shadows', label: string) {
@@ -154,9 +131,10 @@ export function settings() {
     ${range('music', 'Music')}${range('effects', 'Sound effects')}
     <button class="option" data-action="sound">Master sound<b>${prefs.muted ? 'Muted' : 'On'}</b></button>
     <button class="option" data-action="graphics">Resolution<b>${quality[prefs.graphics]} ${icon('arrow')}</b></button>
+    <button class="option" data-action="wide">Camera<b>${prefs.wide ? 'Full stage' : 'Follow fighters'} ${icon('arrow')}</b></button>
     ${toggle('shadows', 'Contact shadows')}${toggle('shake', 'Screen shake')}
     ${toggle('reduce', 'Reduce effects')}${toggle('contrast', 'Alternate player colors')}${toggle('fps', 'Show frame rate')}
-    <button class="option" data-action="help">Controls &amp; key bindings${icon('arrow')}</button>
+    <button class="option" data-action="help">PC &amp; controller settings${icon('arrow')}</button>
   </div>`,
   )
 }
@@ -164,7 +142,7 @@ export function credits() {
   return panel(
     'Credits',
     `<div class="credits"><img src="./art/logo.webp" alt="Season’s Beatings">
-    ${tag('Slop Game Studios')}<p>Combat prototype · v0.1.0</p>
+    ${tag('Slop Game Studios')}<p>Combat prototype · v0.2.0</p>
     <p>Original 3D models, AI-assisted illustrations and procedural music featuring <i>Workshop Waltz</i> and <i>Midnight March</i>.</p>
     <p>Built with <a href="./licenses/three.txt" target="_blank" rel="noopener">Three.js</a>. Type by the <a href="./licenses/barlow.txt" target="_blank" rel="noopener">Barlow</a>, <a href="./licenses/barlow-condensed.txt" target="_blank" rel="noopener">Barlow Condensed</a> and <a href="./licenses/bangers.txt" target="_blank" rel="noopener">Bangers</a> projects.</p></div>`,
   )

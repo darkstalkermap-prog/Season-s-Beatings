@@ -2,6 +2,7 @@ import type { GameState } from './types'
 import { icon } from './icons'
 import { names, round } from './views'
 import { prefs } from './preferences'
+import { device } from './guide'
 import { Controls, keyLabel } from './input'
 
 export function elapsed(ticks: number) {
@@ -34,7 +35,7 @@ export class HUD {
           <div class="damage"><span>0</span><small>%</small></div>
           <div class="lives"></div>
           <div class="energy"><i></i></div>
-          <div class="ready">${icon('bolt')} Ultimate ${i === 1 && !local ? 'ready' : '· ' + keyLabel(keys.key(i, 'ultimate')) + ' / LB+RB'}</div>
+          <div class="ready">${icon('bolt')} Ultimate <span></span></div>
         </div></div>`,
         )
         .join('')}
@@ -45,6 +46,16 @@ export class HUD {
     this.message = el.querySelector('.call')!
     this.timer = el.querySelector('.timer span')!
     this.fps = el.querySelector('.fps')!
+    this.updatePrompts(keys, local)
+  }
+
+  updatePrompts(keys: Controls, local: boolean) {
+    this.cards.forEach((card, i) => {
+      const pad = device(keys, local, i)
+      const label = keyLabel(keys.key(i, 'ultimate'))
+      card.querySelector('.ready span')!.textContent =
+        i === 1 && !local ? 'ready' : '· ' + label + (pad ? ' / ' + keys.padLabel('ultimate', pad) : '')
+    })
   }
 
   announce(text: string, small = false) {

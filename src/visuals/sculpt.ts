@@ -16,7 +16,10 @@ export class Sculpt {
     for (let i = 0; i < position.count; i++) {
       rgb.set(typeof tint === 'number' ? tint : tint(uv.getX(i), uv.getY(i)))
       // Soft, baked form shadow keeps details legible against a bright arena.
-      rgb.multiplyScalar(0.93 + 0.18 * normal.getY(i)).toArray(colors, 3 * i)
+      const light = 0.86 + 0.29 * normal.getY(i)
+      rgb.multiplyScalar(light)
+      rgb.b += 0.026 * Math.max(0, -normal.getY(i))
+      rgb.toArray(colors, 3 * i)
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     g.deleteAttribute('uv')
@@ -42,6 +45,43 @@ export class Sculpt {
     arc = Math.PI * 2,
   ) {
     this.add(new THREE.TorusGeometry(radius, tube, 6, 16, arc), color, at, stretch, rotation)
+  }
+
+  /** Stack elliptical cross-sections for shaped clothing and limbs. The
+   * radius profile also controls the darker recesses between fabric folds. */
+  profile(tint: number, rings: [y: number, width: number, depth: number, shade?: number][]) {
+    const xyz: number[] = [],
+      uv: number[] = [],
+      indices: number[] = []
+    const sides = 18
+    rings.forEach(([height, width, depth], i) => {
+      for (let j = 0; j < sides; j++) {
+        const a = (j * Math.PI * 2) / sides
+        xyz.push(width * Math.cos(a), height, depth * Math.sin(a))
+        uv.push(i, j / sides)
+        if (!i) continue
+        const u = i * sides + j
+        const v = i * sides + ((j + 1) % sides)
+        indices.push(u, v, u - sides, v, v - sides, u - sides)
+      }
+    })
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    g.setIndex(indices)
+    g.computeVertexNormals()
+    const color = new THREE.Color()
+    this.add(
+      g,
+      (i) =>
+        color
+          .setHex(tint)
+          .multiplyScalar(rings[i][3] ?? 1)
+          .getHex(),
+      [0, 0, 0],
+      [1, 1, 1],
+      [0, 0, 0],
+    )
   }
 
   /** Sweep a varying radius along a spline for locks of fur, claws and horns.

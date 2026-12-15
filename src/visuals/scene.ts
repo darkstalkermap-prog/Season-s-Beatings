@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { createArena } from './arena'
 import { createFighter } from './fighter'
+import { FightCamera } from './camera'
 import { Effects } from './effects'
 import { prefs } from '../preferences'
 import { STAGE } from '../sim/rules'
@@ -40,8 +41,7 @@ export class Stage {
     { x: 0, y: 0 },
     { x: 0, y: 0 },
   ]
-  private distance = 18
-  private center = 2.2
+  private readonly framing = new FightCamera()
   private shake = 0
   private width = 0
   private height = 0
@@ -80,8 +80,7 @@ export class Stage {
 
   reset() {
     this.resize()
-    this.distance = Math.max(17.8, 32 / this.camera.aspect)
-    this.center = 2.2
+    this.framing.reset(this.camera.aspect)
     this.shake = 0
     this.elapsed = 0
     this.fx.reset()
@@ -99,20 +98,13 @@ export class Stage {
     this.elapsed += dt
     this.arena.update(this.elapsed, prefs.reduce)
     const [a, b] = state.fighters
-    // Smoothly expose the blast zones without losing sight of the landing surface.
-    const high = Math.max(0, a.y, b.y)
-    const low = Math.min(0, a.y, b.y)
-    const wide = Math.max(9.4, Math.abs(a.x), Math.abs(b.x))
-    const target = Math.min(
-      29,
-      Math.max(((wide + 1.1) * 3.06) / this.camera.aspect, 17.8, (high - low + 6.6) * 1.55),
-    )
-    this.distance += (target - this.distance) * (1 - Math.exp(-dt * (target > this.distance ? 14 : 3)))
-    this.center += (2.2 + Math.max(0, high - 3) * 0.49 + low * 0.32 - this.center) * (1 - Math.exp(-dt * 7))
+    const framing = this.framing
+    if (!state.tick && (prefs.reduce || this.elapsed < 1.5)) framing.reset(this.camera.aspect)
+    else framing.update(a, b, this.camera.aspect, dt, prefs.wide)
     this.shake = Math.max(0, this.shake - dt * 1.35)
-    const x = (Math.random() - 0.5) * this.shake
-    const y = this.center + (Math.random() - 0.5) * this.shake
-    this.camera.position.set(x, y + 0.18 * this.distance, this.distance)
+    const x = framing.x + (Math.random() - 0.5) * this.shake
+    const y = framing.y + (Math.random() - 0.5) * this.shake
+    this.camera.position.set(x, y + 0.18 * framing.distance, framing.distance)
     this.camera.lookAt(x, y, 0)
     this.camera.updateMatrixWorld()
     for (let i = 0; i < 2; i++) {
@@ -126,7 +118,7 @@ export class Stage {
       shadow.visible = prefs.shadows && model.root.visible && f.y >= 0 && Math.abs(f.x) < STAGE.edge
       shadow.position.set(f.x, (platform?.y ?? 0) + 0.02, platform ? -0.79 : 0)
       shadow.material.opacity = 1 / (1 + f.y - shadow.position.y)
-      const point = this.point.set(f.x, f.y + 2.48, 0).project(this.camera)
+      const point = this.point.set(f.x, f.y + 2.92, 0).project(this.camera)
       this.labels[i].x = innerWidth / 2 + (point.x * this.width) / 2
       this.labels[i].y = innerHeight / 2 - (point.y * this.height) / 2
     }

@@ -1,5 +1,7 @@
 // Hand-drawn on a 24px grid. All icons inherit the control's foreground colour.
 const shapes = {
+  keyboard:
+    '<rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8 15h8"/>',
   play: '<path fill="currentColor" stroke="none" d="M4 3q0-2 2-1l16 9q2 1 0 2L6 22q-2 1-2-1Z"/>',
   swords:
     '<path d="M3 3l4 1 12 13-2 2L4 7zM14 20l6-6m-2 4 4 4M3 22l9-10M4 14l6 6m-4-4 4-5m3-3 4-4 4-1-1 4-5 5"/>',

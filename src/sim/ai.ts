@@ -3,8 +3,8 @@ import { FIGHTERS, HZ, STAGE, isAttack } from './rules'
 import type { Move } from './rules'
 
 const PROFILES = {
-  easy: { reaction: 22, defend: 0.06, commit: 0.49, rest: 147, patience: 282 },
-  normal: { reaction: 14, defend: 0.24, commit: 0.72, rest: 59, patience: 125 },
+  easy: { reaction: 22, defend: 0.06, commit: 0.49, rest: 147, patience: 176 },
+  normal: { reaction: 14, defend: 0.24, commit: 0.72, rest: 59, patience: 72 },
   hard: { reaction: 9, defend: 0.52, commit: 0.86, rest: 6, patience: 0 },
   expert: { reaction: 6, defend: 0.72, commit: 0.97, rest: 0, patience: 0 },
 }
@@ -66,7 +66,12 @@ export class Cpu {
     if (Math.abs(self.x) >= STAGE.edge - 0.7 || self.y < 0) {
       steer(input, -self.x)
       input.block = false
-      if (!self.grounded && self.vy < 0 && self.y < 0.8 && self.action !== 'hurt') {
+      if (
+        (Math.abs(self.x) > STAGE.edge || self.y < 0) &&
+        self.vy < 0 &&
+        self.y < 0.8 &&
+        self.action !== 'hurt'
+      ) {
         input.jump = true
         input.special = !canJump && canRecover
       }
@@ -79,6 +84,48 @@ export class Cpu {
     if (!isAttack(self.action)) {
       if (this.rest) this.rest--
       else if (this.patience) this.patience--
+    }
+    // A jump to the upper tier needs a second press near the apex. Steer toward
+    // the inside of the ledge to avoid hopping past an opponent at its edge.
+    if (
+      foe.grounded &&
+      foe.y > 0 &&
+      foe.action !== 'ko' &&
+      !foe.invulnerable &&
+      !isAttack(self.action) &&
+      self.action !== 'hurt' &&
+      self.action !== 'dodge' &&
+      self.action !== 'ko'
+    ) {
+      const platform = STAGE.platforms.find((p) => p.y === foe.y && foe.x >= p.left && foe.x <= p.right)
+      if (platform && (self.y < foe.y || !self.grounded || (self.x * foe.x < 0 && self.y === foe.y))) {
+        const aim = Math.max(platform.left + 0.8, Math.min(platform.right - 0.8, foe.x))
+        const dx = aim - self.x
+        const dy = foe.y - self.y
+        const stopping = (self.vx * Math.abs(self.vx)) / (self.grounded ? 160 : 68)
+        steer(input, Math.abs(dx - stopping) < 0.15 ? 0 : dx - stopping)
+        input.block = false
+        if (self.grounded && dy > 0) {
+          input.jump = Math.abs(dx) < (dy > 4 ? 8 : 4.5)
+        } else if (self.grounded && dy === 0) {
+          input.jump = Math.abs(self.x) < 3.8
+        } else if (canJump && self.vy < 2 && dy > 1) {
+          input.jump = true
+        }
+        if (Math.abs(dy) > 1.5 || input.jump || self.grounded) {
+          this.think = 1
+          return input
+        }
+      }
+    }
+    // Drop straight through instead of running out over the edge and recovering
+    // onto the same ledge repeatedly when an opponent camps underneath it.
+    if (self.grounded && foe.grounded && self.y > foe.y && Math.abs(self.x - foe.x) < 3.5) {
+      input.block = false
+      input.down = true
+      steer(input, 0)
+      this.think = 6
+      return input
     }
     if (--this.think > 0) return input
 
@@ -117,7 +164,7 @@ export class Cpu {
       return input
     }
 
-    if (self.grounded && (dy > 1.85 || dy < -1.85)) {
+    if (self.grounded && ((dy > 1.85 && distance < 5) || dy < -1.85)) {
       steer(input, direction)
       input.jump = dy > 0
       input.down = dy < 0
