@@ -1,4 +1,5 @@
-import type { FighterId, Difficulty } from './types'
+import type { FighterId, Difficulty, StageId } from './types'
+import { STAGES } from './sim/rules'
 import { Controls } from './input'
 import { guide } from './guide'
 import { prefs, quality } from './preferences'
@@ -27,10 +28,17 @@ export function home() {
     </nav>
   </section>
   <button class="studio" data-action="credits" title="Credits">${icon('snow')} Slop Game Studios</button>
-  <div class="version">v0.2.0</div>${tools()}`
+  <div class="version">v0.3.0</div>${tools()}`
 }
 
-export const names = { santa: 'Santa Claus', krampus: 'Krampus' }
+export const names: Record<FighterId, string> = {
+  santa: 'Santa Claus',
+  krampus: 'Krampus',
+  bunny: 'Easter Bunny',
+  frost: 'Jack Frost',
+}
+export const roster = Object.keys(names) as FighterId[]
+export const arenas: Record<StageId, string> = { workshop: 'Santa’s Workshop', dungeon: 'Krampus’s Dungeon' }
 export const abilities = {
   santa: [
     'Heavyweight brawler',
@@ -44,8 +52,19 @@ export const abilities = {
     'Chains of Punishment',
     'Fast but lighter. Rush your rival and close the gap for a throw.',
   ],
+  bunny: [
+    'Spring trickster',
+    'Explosive Egg Toss',
+    'Eggpocalypse',
+    'Run to build speed. Jump high and lob eggs over your rival.',
+  ],
+  frost: [
+    'Ice mage',
+    'Ice Shard',
+    'Absolute Zero',
+    'Land two ice hits to slow your rival. Keep your distance.',
+  ],
 }
-export const rival = { santa: 'krampus', krampus: 'santa' } as const
 export const difficulties: Difficulty[] = ['easy', 'normal', 'hard', 'expert']
 
 function back() {
@@ -59,7 +78,8 @@ function choice(id: string, title: string, value: string, symbol: Icon) {
 }
 export function select(
   local: boolean,
-  fighter: FighterId,
+  fighters: [FighterId, FighterId],
+  arena: StageId,
   stocks: number,
   difficulty: Difficulty,
   controls: Controls,
@@ -68,24 +88,41 @@ export function select(
   const opponent = local ? 'P2' : 'CPU'
   const touch = matchMedia('(pointer:coarse)').matches
   function card(id: FighterId) {
-    const chosen = id === fighter
+    const chosen = id === fighters[0],
+      rival = id === fighters[1]
     const [role, special, , info] = abilities[id]
-    return `<button class="fighter ${id} ${chosen ? 'p1' : 'p2'}" data-action="${id}" aria-pressed="${chosen}">
-      <div class="portrait ${id}"></div>
-      <span class="badge">${chosen ? 'P1' : opponent}</span>
-      <div class="details">
-        <h2>${names[id]}</h2>
-        <strong>${role}</strong>
-        <div class="special">${icon('bolt')} ${special}</div>
-        <p>${info}</p>
-      </div>
+    return `<article class="card ${chosen ? 'p1' : rival ? 'p2' : ''}">
+      <button class="fighter ${id}" data-action="${id}" data-fighter="${id}" data-side="0" aria-label="Choose ${names[id]} for P1" aria-pressed="${chosen}">
+        <div class="portrait ${id}"></div>
+        ${chosen || rival ? `<span class="badge">${chosen ? 'P1' : opponent}</span>` : ''}
+        <div class="details">
+          <h2>${names[id]}</h2>
+          <strong>${role}</strong>
+          <div class="special">${icon('bolt')} ${special}</div>
+          <p>${info}</p>
+        </div>
+        <span class="pick p1">${chosen ? icon('check') : ''}P1</span>
+      </button>
+      <button class="pick p2" data-action="rival-${id}" data-fighter="${id}" data-side="1" aria-label="Choose ${names[id]} for ${opponent}" aria-pressed="${rival}">${rival ? icon('check') : ''}${opponent}</button>
+      <button class="modelButton" data-action="model-${id}" data-model="${id}" title="View ${names[id]} in 3D" aria-label="View ${names[id]} in 3D">${icon('cube')}</button>
+    </article>`
+  }
+  function venue(id: StageId) {
+    const map = STAGES[id]
+    // Draw the platforms from their collision coordinates.
+    return `<button class="venue ${id}" data-action="${id}" aria-pressed="${arena === id}">
+      <svg viewBox="-14 -10 28 13" aria-hidden="true">
+        <path d="M-${map.edge} 0h${2 * map.edge}l-2 2h-${2 * map.edge - 4}Z" fill="currentColor"/>
+        ${map.platforms.map((p) => `<path d="M${p.left} ${-p.y * 1.35}H${p.right}" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>`).join('')}
+      </svg>
+      <span>${arenas[id]}</span>
     </button>`
   }
   return `<section class="page select">
-    ${heading('Choose your fighter', local ? 'Local Versus' : 'Player vs CPU')}
-    <div class="cards">${card('santa')}<strong class="versus">VS</strong>${card('krampus')}</div>
+    ${heading('Choose your fighters', local ? 'Local Versus' : 'Player vs CPU')}
+    <div class="cards">${roster.map(card).join('')}</div>
     <div class="options">
-      <span>${icon('snow')}Santa’s Workshop</span>
+      <div class="venues" role="group" aria-label="Arena">${venue('workshop')}${venue('dungeon')}</div>
       ${choice('stocks', 'Lives', String(stocks), 'heart')}
       ${local ? '' : choice('difficulty', 'CPU', difficulty, 'settings')}
     </div>
@@ -108,6 +145,39 @@ export function select(
               : 'Keyboard + mouse'
     } · View controls</button>
   </section>${back()}${tools()}`
+}
+
+const finishes: Record<FighterId, string> = {
+  santa: 'Ride the sleigh across the deck, launching anyone in your path.',
+  krampus: 'Swing a ring of chains to launch nearby rivals.',
+  bunny: 'Fire five painted eggs in a row. The last blast sends your rival flying.',
+  frost: 'Call down an ice storm that slows and launches nearby rivals.',
+}
+
+export function profile(id: FighterId) {
+  const [role, special, ultimate, info] = abilities[id]
+  return `<div class="veil"><section class="showcase ${id}">
+    <div class="turntable">
+      <div id="inspect" aria-label="3D model of ${names[id]}"></div>
+      <nav>
+        ${round('turnLeft', 'Rotate left', 'left')}
+        <button class="zoom" data-action="zoom" aria-pressed="false">${icon('zoom')}<span>Close-up</span></button>
+        ${round('turnRight', 'Rotate right', 'arrow')}
+      </nav>
+    </div>
+    <div class="bio">
+      <div class="portrait ${id}"></div>
+      <div class="moveList">
+        <h1>${names[id]}</h1>
+        <strong>${role}</strong>
+        <h3>${icon('bolt')} ${special}</h3>
+        <p>${info}</p>
+        <h3>${icon('crown')} ${ultimate}</h3>
+        <p>${finishes[id]}</p>
+      </div>
+    </div>
+    ${round('back', 'Return to fighter select', 'close')}
+  </section></div>`
 }
 
 function panel(heading: string, contents: string) {
@@ -142,13 +212,13 @@ export function credits() {
   return panel(
     'Credits',
     `<div class="credits"><img src="./art/logo.webp" alt="Season’s Beatings">
-    ${tag('Slop Game Studios')}<p>Combat prototype · v0.2.0</p>
-    <p>Original 3D models, AI-assisted illustrations and procedural music featuring <i>Workshop Waltz</i> and <i>Midnight March</i>.</p>
+    ${tag('Slop Game Studios')}<p>Combat prototype · v0.3.0</p>
+    <p>Original 3D models, AI-assisted illustrations and procedural music featuring <i>Workshop Waltz</i>, <i>Midnight March</i> and <i>Cinder Canticle</i>.</p>
     <p>Built with <a href="./licenses/three.txt" target="_blank" rel="noopener">Three.js</a>. Type by the <a href="./licenses/barlow.txt" target="_blank" rel="noopener">Barlow</a>, <a href="./licenses/barlow-condensed.txt" target="_blank" rel="noopener">Barlow Condensed</a> and <a href="./licenses/bangers.txt" target="_blank" rel="noopener">Bangers</a> projects.</p></div>`,
   )
 }
-export function pause() {
-  return `<section class="veil"><div class="page pause">${heading('Paused', 'Santa’s Workshop')}
+export function pause(arena: StageId) {
+  return `<section class="veil"><div class="page pause">${heading('Paused', arenas[arena])}
     <nav class="menu">${button('resume', 'Resume', 'play', true)}${button('restart', 'Restart', 'replay')}
     ${button('help', 'How to play', 'book')}${button('home', 'Main Menu', 'home')}</nav></div></section>${tools()}`
 }

@@ -6,16 +6,19 @@ const viewHeight = 2 * Math.tan(Math.PI / 10) // 36° vertical field of view
 
 // Work in arena units. Track the pair rather than the world origin, leaving
 // room in the frame for jumps, recovery and readable markers above each head.
-const deckHeight = (aspect: number) => Math.max(14.2, (2 * STAGE.edge + 4.2) / aspect)
+const deckHeight = (aspect: number, edge: number) => Math.max(14.2, (2 * edge + 4.2) / aspect)
 export class FightCamera {
   x = 0
   y = 0
   distance = 0
 
-  reset(aspect: number) {
+  private edge = STAGE.edge
+
+  reset(aspect: number, edge = this.edge) {
+    this.edge = edge
     this.x = 0
     this.y = 3.45
-    this.distance = deckHeight(aspect) / viewHeight
+    this.distance = deckHeight(aspect, this.edge) / viewHeight
   }
 
   update(a: Fighter, b: Fighter, aspect: number, dt: number, wide = false) {
@@ -26,14 +29,14 @@ export class FightCamera {
     // In full-stage mode only zoom out for launches or recovery beyond the deck.
     const height = wide
       ? Math.max(
-          deckHeight(aspect),
+          deckHeight(aspect, this.edge),
           (2 * Math.max(-left, right) + 5) / aspect,
           (high + 3.8 - 3.45) / 0.39,
           (3.45 - low) / 0.32,
         )
       : Math.max(10.3, (right - left + 7.6) / aspect, (high - low + 4.85) / 0.72)
     const distance = height / viewHeight
-    const targetX = wide ? 0 : clamp((left + right) * 0.5, -STAGE.edge + 2.25, STAGE.edge - 2.25)
+    const targetX = wide ? 0 : clamp((left + right) * 0.5, -this.edge + 2.25, this.edge - 2.25)
     const targetY = wide
       ? 3.45
       : clamp((low + high) * 0.5 + 1.7, high + 3.8 - height * 0.39, low + height * 0.28)

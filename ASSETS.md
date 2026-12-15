@@ -4,14 +4,18 @@
 
 | Files | Origin and intended use |
 | --- | --- |
-| `docs/workshop.jpg` | In-game screenshot of Santa’s Workshop in Full stage mode for the repository overview |
+| `docs/workshop.jpg`, `docs/dungeon.jpg` | In-game screenshots of the workshop and dungeon for the repository overview |
+| `docs/bunny.jpg`, `docs/frost.jpg` | In-game close-ups of the two new fighters beside their portraits |
 | `public/art/clash.webp` | AI-generated holiday fight key art, 1672 × 941, converted to WebP for the title screen |
 | `public/art/logo.webp` | AI-generated transparent Season’s Beatings logotype, 1200 × 600 WebP |
 | `public/art/roster.webp` | AI-generated portrait sheet based on the project key art, two 750 × 750 portraits, Santa on the left |
-| `src/visuals/fighter.ts`, `sculpt.ts` | Original procedural rigs, sculpted faces and limbs, Santa’s fur trim and gloves, Krampus’s mane, horns and moving sash, poses and lighting shader |
-| `src/visuals/arena.ts`, `workshopMesh.ts`, `workshopSky.ts`, `effects.ts`, `scene.ts` | Original workshop geometry, toy railcars, bells, ledges, canvas textures, contact shadows, gifts, sleigh, chains and effects |
+| `public/art/rivals.webp` | AI-generated portrait sheet, two 887 × 887 portraits with Easter Bunny on the left and Jack Frost on the right |
+| `src/visuals/fighter.ts`, `sculpt.ts`, `fighterMaterial.ts` | Original procedural rigs, sculpted faces and limbs, Santa’s fur trim and gloves, Krampus’s mane, horns and moving sash, poses and lighting shader |
+| `src/visuals/bunnyAndFrost.ts`, `portraits.ts` | Original procedural models, faces and poses for Easter Bunny and Jack Frost |
+| `src/visuals/dungeon.ts`, `dungeonFire.ts` | Original dungeon scenery, chains, fire and ember effects |
+| `src/visuals/arena.ts`, `workshopMesh.ts`, `workshopSky.ts`, `effects.ts`, `scene.ts` | Original workshop geometry, toy railcars, bells, ledges, canvas textures, contact shadows, gifts, sleigh, chains, eggs, ice shards and effects |
 | `src/guide.ts`, `src/icons.ts`, `public/flake.svg`, `src/snow.ts` | Original SVG controller diagram, icons, favicon and canvas snow |
-| `src/audio.ts` | Original note sequences for Workshop Waltz and Midnight March, result fanfares, synthesized combat and interface sounds. Web Audio generates all sound at runtime. No recordings, loops or samples imported |
+| `src/audio.ts` | Original note sequences for Workshop Waltz, Midnight March and Cinder Canticle, result fanfares, synthesized combat and interface sounds. Web Audio generates all sound at runtime. No recordings, loops or samples imported |
 
 The 3D models and scenery are playable prototype assets awaiting final art review. The character concepts draw on traditional folklore. No existing commercial game assets were used. Generated graphics and the title should receive the studio's rights, similarity and trademark review before any commercial release. This register documents provenance.
 

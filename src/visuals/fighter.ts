@@ -1,7 +1,10 @@
+import { fighterMaterial } from './fighterMaterial'
 import * as THREE from 'three'
-import { FIGHTERS, isAttack } from '../sim/rules'
+import { FIGHTERS, VOLLEY, isAttack } from '../sim/rules'
 import type { Fighter, FighterId } from '../types'
 import { Sculpt } from './sculpt'
+import { rabbitEar, rabbitHead, winterHead } from './portraits'
+import { tailoredCoat, duelistArm, duelistLeg, castingEgg, crystals, ribbon } from './bunnyAndFrost'
 
 const gold = 0xffb92e,
   brass = 0xc77916,
@@ -635,45 +638,39 @@ function stretch(mesh: THREE.Mesh, start: THREE.Vector3, end: THREE.Vector3, del
 /** A joint rig with world-space hands and planted feet. Combat is authoritative:
  * animation samples the current simulation frame, never advancing the move timer. */
 export function createFighter(id: FighterId) {
-  const santa = id === 'santa'
+  const santa = id === 'santa',
+    krampus = id === 'krampus',
+    bunny = id === 'bunny',
+    frost = id === 'frost'
+  const agile = bunny || frost
   const root = new THREE.Group()
   const body = new THREE.Group()
-  const material = new THREE.MeshPhongMaterial({
-    vertexColors: true,
-    specular: 0x514355,
-    shininess: 31,
-  })
-  // Paint a cool edge light across the silhouette, warmer speculars on
-  // brass, and luminous edge highlights without additional draw calls.
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-      float facing = max(dot(normal, normalize(vViewPosition)), 0.0);
-      float edge = pow(1.0 - facing, 3.);
-      float brass = step(.41,vColor.r) * step(.18,vColor.g) * (1. - step(.11,vColor.b));
-      outgoingLight += mix(vec3(.22,.47,.91),vec3(.78,.34,.15),smoothstep(.12,.9,normal.x)) *
-        edge * (.42 + .32 * normal.y);
-      outgoingLight += brass * vec3(.8,.42,.11) * pow(1.-abs(normal.y-.38),11.);
-      #include <opaque_fragment>
-    `,
-    )
-  }
+  const material = fighterMaterial()
   root.add(body)
-  const chest = torso(santa).finish(body, material)
-  chest.scale.set(1.113, 1.18, 1.084)
-  const head = (santa ? santaHead() : krampusHead()).finish(body, material)
+  const chest = (agile ? tailoredCoat(bunny) : torso(santa)).finish(body, material)
+  if (!agile) chest.scale.set(1.113, 1.18, 1.084)
+  else if (frost) chest.scale.set(1.056, 1.173, 1.044)
+  const sculptHead = { santa: santaHead, krampus: krampusHead, bunny: rabbitHead, frost: winterHead }
+  const head = sculptHead[id]().finish(body, material)
+  const ears = bunny
+    ? sides.map(() => {
+        const ear = new THREE.Mesh(rabbitEar(), material)
+        head.add(ear)
+        return ear
+      })
+    : []
+  const focus = agile ? (bunny ? castingEgg() : crystals()).finish(root, material) : null
   const cane = santa ? peppermint().finish(root, material) : null
-  const scarf = santa ? null : sash().finish(body, material)
+  const scarf = santa ? null : (krampus ? sash() : ribbon(bunny)).finish(body, material)
   let chain: THREE.InstancedMesh | undefined
-  if (!santa) {
+  if (krampus) {
     chain = new THREE.InstancedMesh(chainLink().bake(), material, 9)
     chain.frustumCulled = false
     root.add(chain)
   }
   const limbs = sides.map((side) => {
-    const { upper, lower, fist } = arms(santa, -side)
-    const { leg, foot, shin } = legs(santa)
+    const { upper, lower, fist } = agile ? duelistArm(bunny, side === -1) : arms(santa, -side)
+    const { leg, foot, shin } = agile ? duelistLeg(bunny) : legs(santa)
     return {
       side,
       upper: upper.finish(root, material),
@@ -693,15 +690,15 @@ export function createFighter(id: FighterId) {
   const matrix = new THREE.Matrix4()
   const links = [new THREE.Matrix4().makeRotationX(0.86), new THREE.Matrix4().makeRotationX(-0.38)]
 
-  function update(f: Fighter, time: number, victory: boolean) {
+  function update(f: Fighter, time: number, victory: boolean, portrait = false) {
     root.scale.x = f.facing
     const action = victory ? 'idle' : f.action
     const phase = f.frame / max(1, f.duration)
     const running = action === 'run'
     const guard = action === 'block' ? 1 : 0
     const inAir = !f.grounded && !victory
-    const bounce = sin(time * (santa ? 4.8 : 6.2))
-    const stride = time * (santa ? 14 : 17)
+    const bounce = sin(time * (bunny ? 9.8 : frost ? 4.1 : santa ? 4.8 : 6.2))
+    const stride = time * (bunny ? 20 : frost ? 16 : santa ? 14 : 17)
     const swing = running ? sin(stride) : 0
     const falling = action === 'fall' ? 1 : 0
     const hurt = action === 'hurt' ? 1 - smooth(phase, 0.55, 1) : 0
@@ -728,18 +725,29 @@ export function createFighter(id: FighterId) {
     const hit = swingAttack ? strike : 0
     const snare = action === 'grab' ? strike : 0
     const rising = action === 'recovery' ? strike : 0
-    const rushing = (santa ? action === 'ultimate' : action === 'special') ? strike : 0
-    const toss = santa && action === 'special' ? strike : 0
-    const burst = !santa && action === 'ultimate' ? strike : 0
+    const rushing = (santa && action === 'ultimate') || (krampus && action === 'special') ? strike : 0
+    const toss = (santa || agile) && action === 'special' ? strike : 0
+    const burst = (krampus || frost) && action === 'ultimate' ? strike : 0
+    const kick = bunny ? slam : 0
+    const jab = bunny && action === 'light' ? strike : 0
+    const nova = frost ? slam : 0
+    const barrage = bunny && action === 'ultimate' ? strike : 0
+    const release = f.frame - FIGHTERS.bunny.moves.ultimate.startup
+    const volley = barrage * (0.5 + 0.5 * cos((2 * PI * release) / VOLLEY.interval))
+    const pulse = frost ? strike : 0
     const dive = running ? 0.28 : 0.51 * rushing + 0.29 * evade
     const squat = 0.25 * duck + 0.101 * guard + 0.092 * wind + 0.12 * slam
-    const bob = 0.037 * bounce + 0.078 * Math.abs(swing) + 0.103 * cheer * bounce
+    const bob = (bunny ? 0.058 : 0.037) * bounce + 0.078 * Math.abs(swing) + 0.103 * cheer * bounce
     // Counterbalance the forward lean over the heels. Keep the two faces
     // readable when both players are pushing against the same contact plane.
-    const offset = (santa ? 0.125 : 0.237) * (1 - strike) + (running ? 0.286 : 0) + 0.267 * duck
-    body.position.set(0.162 * strike - 0.064 * wind - offset, 0.922 + bob - squat, 0)
+    const offset =
+      (agile ? 0.128 : santa ? 0.125 : 0.237) * (1 - strike) + (running ? 0.286 : 0) + 0.267 * duck
+    const height = bunny ? 0.859 : frost ? 1.031 : 0.922
+    body.position.set(0.162 * strike - 0.064 * wind - offset, height + bob - squat + 0.192 * kick, 0)
     body.rotation.z =
-      (santa ? -0.104 : -0.194) -
+      (frost ? -0.04 : bunny ? -0.138 : santa ? -0.104 : -0.194) +
+      0.611 * kick +
+      0.213 * nova -
       dive -
       0.41 * duck -
       0.164 * hit +
@@ -748,15 +756,28 @@ export function createFighter(id: FighterId) {
       0.065 * cheer
     chest.rotation.y =
       0.59 + 0.144 * swing + 0.034 * bounce - 0.38 * wind + 0.976 * hit + 0.491 * snare - 0.25 * cheer
-    head.position.set(santa ? 0.058 : 0.16, (santa ? 1.148 : 1.051) + 0.018 * bounce - 0.088 * guard, 0.058)
+    head.position.set(
+      krampus ? 0.16 : 0.058,
+      (bunny ? 1.022 : frost ? 1.226 : santa ? 1.148 : 1.051) + 0.018 * bounce - 0.088 * guard,
+      0.058,
+    )
     head.rotation.set(
-      0.084 * guard + 0.28 * rushing - 0.24 * cheer - 0.23 * hurt,
+      (frost ? -0.16 : bunny ? -0.046 : 0) + 0.084 * guard + 0.28 * rushing - 0.24 * cheer - 0.23 * hurt,
       0.684 + 0.138 * strike - 0.34 * cheer,
       -0.35 * body.rotation.z + 0.039 * bounce,
     )
 
+    for (let i = 0; i < ears.length; i++) {
+      const side = sides[i]
+      ears[i].position.set(0.172 * side, 0.239, -0.076)
+      ears[i].rotation.set(
+        -0.129 + 0.178 * i - dive * 0.69 - 0.082 * bounce - 0.217 * kick,
+        0.022 * side,
+        -0.299 * side + 0.051 * sin(time * 6 + i),
+      )
+    }
     if (scarf) {
-      scarf.position.set(-0.291, 0.758, -0.243)
+      scarf.position.set(agile ? -0.19 : -0.291, bunny ? 0.69 : frost ? 0.818 : 0.758, -0.243)
       scarf.rotation.z = 0.414 - 0.307 * dive + 0.096 * sin(time * 6) - 0.311 * hit - 0.391 * rushing
       scarf.rotation.x = 0.153 * sin(time * 4)
     }
@@ -764,28 +785,36 @@ export function createFighter(id: FighterId) {
     for (const { side, leg, shin, foot, upper, lower, fist } of limbs) {
       const near = side === -1
       const lift = running ? 0.344 * max(0, side * cos(stride)) : 0
-      const split = running ? 0.132 + 0.654 * swing : 0.464 + 0.141 * duck + 0.116 * slam
+      const split = running ? 0.132 + 0.654 * swing : (frost ? 0.409 : 0.464) + 0.141 * duck + 0.116 * slam
       foot.position.set(
         side * split - 0.246 * rushing - 0.215 * evade,
         lift + (inAir ? (near ? 0.234 - 0.133 * falling : 0.073 + 0.146 * falling) : 0) + 0.1 * rising,
         -0.194 * side,
       )
       foot.rotation.set(0, near ? -0.447 : 0.15, lift * side + (inAir ? (near ? -0.91 : 0.27) : 0))
+      if (kick && !near) {
+        // Drive the front boot from the floor to an upward follow-through.
+        const move = FIGHTERS.bunny.moves.heavy
+        const sweep = smooth(f.frame, move.startup - 1, move.startup + move.active / 2)
+        foot.position.x += kick * (0.836 - 0.248 * sweep)
+        foot.position.y += kick * (0.769 + 0.953 * sweep)
+        foot.rotation.z += kick * (1.009 + 0.453 * sweep)
+      }
       hip
         .set(side * 0.211, 0.134, -side * 0.105)
         .applyQuaternion(body.quaternion)
         .add(body.position)
-      ankle.copy(foot.position)
-      ankle.y += 0.184
+      ankle.set(0, 0.184, 0).applyQuaternion(foot.quaternion).add(foot.position)
       knee.lerpVectors(hip, ankle, 0.511)
       const bend = 0.129 + 0.467 * lift + 0.164 * duck + (inAir ? 0.141 : 0)
-      knee.x += near ? bend * 0.5 : bend
+      knee.x += near ? bend * 0.5 : bend + 0.178 * kick
+      if (!near) knee.y += 0.304 * kick
       knee.z += near ? bend : -0.46 * bend
       stretch(leg, hip, knee, delta)
       stretch(shin, knee, ankle, delta)
 
       shoulder
-        .set(0.525 * side, 0.641, 0)
+        .set((agile ? 0.411 : 0.525) * side, bunny ? 0.581 : 0.641, 0)
         .applyQuaternion(chest.quaternion)
         .applyQuaternion(body.quaternion)
         .add(body.position)
@@ -840,6 +869,25 @@ export function createFighter(id: FighterId) {
           -0.098,
         )
       }
+      if (bunny) {
+        if (near) {
+          hand.x += 0.177 + 0.117 * jab - 1.482 * kick - 0.211 * wind
+          hand.y += 0.19 + 0.082 * jab + 0.236 * kick + 0.561 * barrage - 0.334 * volley
+          hand.z -= 0.12
+          if (portrait) hand.set(-0.67, 0.822 + 0.022 * bounce, 0.435)
+        } else {
+          hand.x += -0.096 + 0.594 * volley - 0.221 * kick
+          hand.y += 0.052 + 0.692 * barrage - 0.55 * volley + 0.346 * kick - 0.457 * toss
+        }
+      } else if (frost) {
+        if (near) {
+          hand.x -= 0.197 + 0.062 * wind + 0.377 * nova
+          hand.y += 0.134 + 0.193 * hit + 0.274 * nova
+        } else {
+          hand.y += 0.031 + 0.166 * hit - 0.496 * toss
+          hand.x += 0.039 + 0.298 * hit - 0.19 * toss
+        }
+      }
       hand.applyQuaternion(body.quaternion).add(body.position)
       elbow.lerpVectors(shoulder, hand, 0.52)
       elbow.x -= (near ? 0.297 : 0.136) * (1 - strike)
@@ -853,6 +901,32 @@ export function createFighter(id: FighterId) {
         near ? -0.324 * hit : 0.36 + rising,
       )
 
+      if (frost) {
+        fist.rotation.y = near ? -0.332 : 0.124
+        fist.rotation.z = near ? 0.033 * hit - 0.245 + 0.774 * burst : 0.081 - 0.313 * toss + 0.413 * burst
+      }
+      // In the portrait pose, hold the painted egg beside the face.
+      const posing = bunny && portrait
+      if (near === posing && focus) {
+        focus.position.copy(hand)
+        focus.rotation.y = posing ? 0.31 : time * (bunny ? 4.6 : 2.44)
+        if (bunny) {
+          focus.scale.setScalar(posing ? 1.17 : 1)
+          focus.visible =
+            posing ||
+            (action === 'special' && f.frame < FIGHTERS.bunny.moves.special.startup) ||
+            (action === 'ultimate' &&
+              (release < 0 ||
+                (release < (VOLLEY.lifts.length - 1) * VOLLEY.interval && release % VOLLEY.interval > 2)))
+          focus.position.y += posing ? 0.296 : 0.214
+          if (posing) focus.position.x -= 0.045
+        } else {
+          focus.visible = !hurt && !guard
+          focus.position.x += 0.09 + 0.154 * pulse
+          focus.position.y += 0.368 + 0.048 * sin(time * 5) - 0.217 * toss
+          focus.scale.setScalar(1 + 0.346 * wind + 0.44 * burst - 0.513 * toss)
+        }
+      }
       if (!near) continue
       if (cane) {
         const heavy = action === 'heavy'

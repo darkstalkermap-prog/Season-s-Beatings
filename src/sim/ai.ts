@@ -1,6 +1,6 @@
 import type { Difficulty, Fighter, Input, Projectile } from '../types'
-import { FIGHTERS, HZ, STAGE, isAttack } from './rules'
-import type { Move } from './rules'
+import { FIGHTERS, HZ, SPECIAL_SHOTS, STAGE, isAttack } from './rules'
+import type { Move, Stage } from './rules'
 
 const PROFILES = {
   easy: { reaction: 22, defend: 0.06, commit: 0.49, rest: 147, patience: 176 },
@@ -15,13 +15,15 @@ function steer(input: Input, direction: number) {
 }
 
 function engageRange(move: Move) {
-  if (move.kind === 'present') return 8
+  if (move.kind === 'present' || move.kind === 'egg' || move.kind === 'shard')
+    return SPECIAL_SHOTS[move.kind].range
   if (move.kind === 'charge') return Math.min(9, move.reach + (move.speed * move.active) / HZ)
   return move.reach * 0.875
 }
 
 /** Samples visible combat state at intervals. Uses the same controls and move rules as a player. */
 export class Cpu {
+  private readonly layout: Stage
   private seed: number
   private profile: (typeof PROFILES)[Difficulty]
   private think = 0
@@ -41,7 +43,8 @@ export class Cpu {
     ultimate: false,
   }
 
-  constructor(difficulty: Difficulty, seed: number) {
+  constructor(difficulty: Difficulty, seed: number, layout: Stage = STAGE) {
+    this.layout = layout
     this.profile = PROFILES[difficulty]
     this.seed = seed >>> 0
   }
@@ -63,11 +66,11 @@ export class Cpu {
     input.jump = input.dodge = input.down = false
 
     // Continuous steering keeps a long decision interval from running the bot off the deck.
-    if (Math.abs(self.x) >= STAGE.edge - 0.7 || self.y < 0) {
+    if (Math.abs(self.x) >= this.layout.edge - 0.7 || self.y < 0) {
       steer(input, -self.x)
       input.block = false
       if (
-        (Math.abs(self.x) > STAGE.edge || self.y < 0) &&
+        (Math.abs(self.x) > this.layout.edge || self.y < 0) &&
         self.vy < 0 &&
         self.y < 0.8 &&
         self.action !== 'hurt'
@@ -97,8 +100,13 @@ export class Cpu {
       self.action !== 'dodge' &&
       self.action !== 'ko'
     ) {
-      const platform = STAGE.platforms.find((p) => p.y === foe.y && foe.x >= p.left && foe.x <= p.right)
-      if (platform && (self.y < foe.y || !self.grounded || (self.x * foe.x < 0 && self.y === foe.y))) {
+      const platform = this.layout.platforms.find((p) => p.y === foe.y && foe.x >= p.left && foe.x <= p.right)
+      if (
+        platform &&
+        (self.y < foe.y ||
+          !self.grounded ||
+          ((self.x < platform.left || self.x > platform.right) && self.y === foe.y))
+      ) {
         const aim = Math.max(platform.left + 0.8, Math.min(platform.right - 0.8, foe.x))
         const dx = aim - self.x
         const dy = foe.y - self.y
@@ -140,21 +148,21 @@ export class Cpu {
     const distance = Math.abs(dx)
     const direction = Math.sign(dx)
     const moves = FIGHTERS[self.id].moves
-    if (self.action === 'hurt' || foe.invulnerable > 0 || Math.abs(foe.x) > STAGE.edge) {
+    if (self.action === 'hurt' || foe.invulnerable > 0 || Math.abs(foe.x) > this.layout.edge) {
       if (Math.abs(self.x) > 2.5) steer(input, -self.x)
       return input
     }
     if (isAttack(self.action) || self.action === 'dodge') return input
 
     const danger = isAttack(foe.action) && distance < 3.5 && Math.abs(dy) < 2
-    const gift = projectiles.some(
+    const projectile = projectiles.some(
       (p) =>
         p.active &&
         p.owner !== self.index &&
         Math.abs(p.x - self.x) < 3.2 &&
         Math.abs(p.y - self.y - 1) < 1.6,
     )
-    if ((danger || gift) && this.random() < profile.defend) {
+    if ((danger || projectile) && this.random() < profile.defend) {
       if (foe.action === 'grab' || this.random() < 0.38) {
         input.dodge = true
         steer(input, Math.abs(self.x) > 4 ? -self.x : direction)
@@ -187,7 +195,10 @@ export class Cpu {
     } else if (distance <= moves.light.reach + 0.4) {
       if (this.random() < (foe.damage > 55 ? 0.52 : 0.26)) input.heavy = true
       else input.light = true
-    } else if (distance < engageRange(moves.special) && this.random() < 0.43) {
+    } else if (
+      distance < engageRange(moves.special) &&
+      this.random() < (moves.special.kind === 'shard' ? 0.58 : 0.43)
+    ) {
       input.special = true
     }
     if (input.ultimate || input.grab || input.heavy || input.light || input.special) {

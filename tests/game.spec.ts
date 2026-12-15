@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { FIGHTERS } from '../src/sim/rules'
 
 const click = (page: Page, action: string) => page.locator(`[data-action="${action}"]`).first().click()
 async function fight(page: Page) {
@@ -109,7 +110,13 @@ test('standalone build renders real assets and starts a match with network disab
     await checkArt('#artwork')
     await click(page, 'solo')
     await checkArt('.portrait')
+    await checkArt('.portrait.bunny')
+    await click(page, 'frost')
+    await click(page, 'rival-bunny')
+    await click(page, 'dungeon')
     await fight(page)
+    await expect(page.locator('.status.p1 .id')).toContainText('Jack Frost')
+    await expect(page.locator('.status.p2 .id')).toContainText('Easter Bunny')
     await expect(page.locator('.timer span')).toHaveText('0:01')
   } finally {
     await page.close()
@@ -197,4 +204,67 @@ test('standard controller guide, local assignment, menu navigation and combat', 
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible()
   await tap(9)
   await expect(page.locator('.hud')).toBeVisible()
+})
+
+test('Directional controls choose two new fighters and the dungeon, and rematch preserves all three', async ({
+  page,
+}) => {
+  await click(page, 'local')
+  async function cycle(times: number) {
+    for (let i = 0; i < times; i++) await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+  }
+  await cycle(2)
+  await expect(page.locator('.fighter.bunny')).toHaveAttribute('aria-pressed', 'true')
+  await cycle(2)
+  await expect(page.locator('[data-action=rival-frost]')).toHaveAttribute('aria-pressed', 'true')
+  await cycle(1)
+  await expect(page.locator('[data-action=dungeon]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-action=start]')).toBeFocused()
+  await fight(page)
+  await expect(page.locator('.status.p1 .id')).toContainText('Easter Bunny')
+  await expect(page.locator('.status.p2 .id')).toContainText('Jack Frost')
+  await page.keyboard.press('KeyE')
+  await expect(page.locator('.status.p2 .damage span')).toHaveText(
+    String(FIGHTERS.bunny.moves.special.damage),
+  )
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.pause .tag')).toContainText('Krampus’s Dungeon')
+  await click(page, 'restart')
+  await expect(page.locator('.call')).toHaveText('Fight!')
+  await page.keyboard.press('Numpad5')
+  await expect(page.locator('.status.p1 .damage span')).toHaveText(
+    String(FIGHTERS.frost.moves.special.damage),
+  )
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.pause .tag')).toContainText('Krampus’s Dungeon')
+})
+
+test('inspect and rotate the in-game models, swap opponents and change the arena', async ({ page }) => {
+  await click(page, 'local')
+  await click(page, 'bunny')
+  await click(page, 'rival-frost')
+  await click(page, 'frost')
+  await expect(page.locator('[data-action=rival-bunny]')).toHaveAttribute('aria-pressed', 'true')
+  for (const id of ['santa', 'krampus', 'bunny', 'frost']) {
+    await click(page, 'model-' + id)
+    await expect(page.locator('.showcase.' + id + ' #inspect canvas')).toBeVisible()
+    await click(page, 'turnLeft')
+    await click(page, 'zoom')
+    await expect(page.locator('.zoom')).toContainText('Full body')
+    await page.keyboard.press('Escape')
+  }
+  await expect(page.locator('.fighter.frost')).toHaveAttribute('aria-pressed', 'true')
+  await click(page, 'dungeon')
+  await fight(page)
+  await page.keyboard.press('Escape')
+  await click(page, 'home')
+  await click(page, 'local')
+  await click(page, 'workshop')
+  await click(page, 'santa')
+  await click(page, 'rival-krampus')
+  await fight(page)
+  await expect(page.locator('#scene canvas')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.pause .tag')).toContainText('Santa’s Workshop')
 })

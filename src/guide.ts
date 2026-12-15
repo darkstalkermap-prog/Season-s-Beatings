@@ -170,7 +170,7 @@ export function guide(c: Controls, pad: boolean) {
     ${toggle('keysTab', icon('keyboard') + ' PC controls', !pad)}
     ${toggle('padTab', icon('pad') + ' Controller', pad)}
     </nav>
-    <p class="intro">Build damage to launch your rival farther. Knock them out of the workshop to take a life. Last fighter standing wins!</p>
+    <p class="intro">Build damage to launch your rival farther. Knock them out of the arena to take a life. Last fighter standing wins!</p>
     ${matchMedia('(pointer:coarse)').matches ? '<p class="touchGuide">Touch controls are for P1. Use Skill for your special and Ult for your ultimate. P2 needs a controller or keyboard.</p>' : ''}
     ${pad ? controller(c) : keyboard(c)}`
 }

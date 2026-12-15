@@ -22,6 +22,8 @@ export class Sculpt {
       rgb.toArray(colors, 3 * i)
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    if (!g.hasAttribute('brush'))
+      g.setAttribute('brush', new THREE.BufferAttribute(new Float32Array(position.count * 3), 3))
     g.deleteAttribute('uv')
     g.scale(...scale).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)))
     this.pieces.push(g.translate(...at))
@@ -29,6 +31,13 @@ export class Sculpt {
 
   ball(color: number, at: Point, size: Point, tilt = 0, segments = 12) {
     this.add(new THREE.SphereGeometry(1, segments, Math.ceil(segments * 0.68)), color, at, size, [0, 0, tilt])
+  }
+
+  /** Flat faces catch the light as the caster turns. */
+  gem(color: number, at: Point, size: Point, tilt = 0) {
+    const g = new THREE.OctahedronGeometry(1)
+    g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i))
+    this.add(g, color, at, size, [0, 0, tilt])
   }
 
   band(color: number, at: Point, size: Point, top = 1, tilt = 0) {
@@ -49,15 +58,18 @@ export class Sculpt {
 
   /** Stack elliptical cross-sections for shaped clothing and limbs. The
    * radius profile also controls the darker recesses between fabric folds. */
-  profile(tint: number, rings: [y: number, width: number, depth: number, shade?: number][]) {
+  profile(
+    tint: number,
+    rings: [y: number, width: number, depth: number, shade?: number, offsetZ?: number][],
+  ) {
     const xyz: number[] = [],
       uv: number[] = [],
       indices: number[] = []
     const sides = 18
-    rings.forEach(([height, width, depth], i) => {
+    rings.forEach(([height, width, depth, , offsetZ = 0], i) => {
       for (let j = 0; j < sides; j++) {
         const a = (j * Math.PI * 2) / sides
-        xyz.push(width * Math.cos(a), height, depth * Math.sin(a))
+        xyz.push(width * Math.cos(a), height, offsetZ + depth * Math.sin(a))
         uv.push(i, j / sides)
         if (!i) continue
         const u = i * sides + j
@@ -84,6 +96,82 @@ export class Sculpt {
     )
   }
 
+  /** Sample a colored patch in local space, winding from bottom left. */
+  patch(
+    columns: number,
+    rows: number,
+    vertex: (i: number, j: number) => [x: number, y: number, z: number, tint: number],
+  ) {
+    const xyz: number[] = [],
+      uv: number[] = [],
+      indices: number[] = [],
+      colors: number[] = []
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= columns; i++) {
+        const [x, y, z, tint] = vertex(i, j)
+        xyz.push(x, y, z)
+        uv.push(i, j)
+        colors.push(tint)
+        if (i && j) {
+          const a = j * (columns + 1) + i
+          const b = a - columns - 1
+          indices.push(b - 1, b, a, a, a - 1, b - 1)
+        }
+      }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    g.setIndex(indices)
+    g.computeVertexNormals()
+    this.add(g, (i, j) => colors[i + j * (columns + 1)], [0, 0, 0], [1, 1, 1], [0, 0, 0])
+  }
+
+  /** A flared cutaway hem. The side opening leaves room for high kicks.
+   * Columns span the sweep from one lapel around the back to the other. */
+  coat(color: number, trim: number, length: number) {
+    const xyz: number[] = [],
+      uv: number[] = [],
+      indices: number[] = []
+    const rows = [0, 0.13, 0.72, 0.876, 0.902, 0.96, 1]
+    const sides = 36
+    for (let j = 0; j <= sides; j++) {
+      const angle = 0.5 + ((2 * Math.PI - 1) * j) / sides
+      const wave = Math.cos(12 * angle)
+      const flare = 0.98 + 0.054 * wave
+      for (let i = 0; i < rows.length; i++) {
+        const t = rows[i]
+        const width = 0.29 + 0.315 * t * flare
+        const depth = 0.246 + 0.211 * t * flare
+        const x = width * Math.sin(angle),
+          z = depth * Math.cos(angle) - 0.284 * t
+        const y = 0.135 - t * length * (0.771 - 0.392 * Math.cos(angle) - 0.045 * wave)
+        xyz.push(x, y, z)
+        uv.push(t, j)
+        if (i && j) {
+          const a = j * rows.length + i,
+            b = a - rows.length
+          indices.push(b - 1, b, a, a, a - 1, b - 1)
+        }
+      }
+    }
+    const cloth = new THREE.BufferGeometry()
+    cloth.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3))
+    cloth.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    const lining = cloth.clone()
+    cloth.setIndex(indices)
+    lining.setIndex(indices.reverse())
+    for (const g of [cloth, lining]) {
+      g.computeVertexNormals()
+      this.add(
+        g,
+        (t, c) => ((t > 0.9 && t < 0.97) || c === 0 || c === sides ? trim : color),
+        [0, 0, 0],
+        [1, 1, 1],
+        [0, 0, 0],
+      )
+    }
+  }
+
   /** Sweep a varying radius along a spline for locks of fur, claws and horns.
    * Knots supply x, y, z and radius. Index the seam only once for smooth shading. */
   tuft(color: Tint, knots: Knot[], steps = (knots.length - 1) * 3, sides = 8) {
@@ -93,6 +181,7 @@ export class Sculpt {
       uv: number[] = [],
       indices: number[] = []
     const v = new THREE.Vector3()
+    const brush: number[] = []
     for (let i = 0; i <= steps; i++) {
       const t = i / steps
       const k = curve.getUtoTmapping(t, 0) * (knots.length - 1)
@@ -106,6 +195,8 @@ export class Sculpt {
           .addScaledVector(binormals[i], Math.sin(a) * radius)
         xyz.push(v.x, v.y, v.z)
         uv.push(t, s / sides)
+        // A unit circle keeps the stroke coordinates continuous across the seam.
+        brush.push(t, Math.cos(a), Math.sin(a))
         if (i === steps) continue
         const m = i * sides + s
         const n = i * sides + ((s + 1) % sides)
@@ -114,6 +205,7 @@ export class Sculpt {
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3))
+    g.setAttribute('brush', new THREE.Float32BufferAttribute(brush, 3))
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     g.setIndex(indices)
     g.computeVertexNormals()

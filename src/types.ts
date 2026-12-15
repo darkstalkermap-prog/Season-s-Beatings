@@ -1,4 +1,5 @@
-export type FighterId = 'santa' | 'krampus'
+export type FighterId = 'santa' | 'krampus' | 'bunny' | 'frost'
+export type StageId = 'workshop' | 'dungeon'
 export type Action =
   | 'idle'
   | 'run'
@@ -65,17 +66,32 @@ export type Fighter = {
   stocks: number
   energy: number
   invulnerable: number
+  momentum: number
+  slow: number
+  frostImmune: number
 }
 export type MatchEvent = { type: SoundName; x: number; y: number; player: number }
-export type Projectile = { active: boolean; x: number; y: number; vx: number; vy: number; owner: number }
+export type ProjectileKind = 'present' | 'egg' | 'shard'
+export type Projectile = {
+  active: boolean
+  x: number
+  y: number
+  vx: number
+  vy: number
+  owner: number
+  kind: ProjectileKind
+  action: 'special' | 'ultimate'
+}
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'expert'
 export type MatchOptions = {
   fighters: [FighterId, FighterId]
   cpu: Difficulty | null
   stocks: number
   seed?: number
+  stage?: StageId
 }
 export interface GameState {
+  stage: StageId
   fighters: [Fighter, Fighter]
   projectiles: Projectile[]
   events: MatchEvent[]

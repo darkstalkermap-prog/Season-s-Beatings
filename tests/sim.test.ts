@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Match } from '../src/sim/match'
-import { FIGHTERS, HZ, STAGE } from '../src/sim/rules'
+import { FIGHTERS, FROSTBITE, HZ, SPRING, STAGE, STAGES, VOLLEY } from '../src/sim/rules'
 import type { FighterId, Input, MatchEvent, MatchOptions } from '../src/types'
 
 const neutral: Input = {
@@ -164,7 +164,7 @@ test('Santa throws pooled presents with area damage, while Krampus rushes forwar
 })
 
 test('energy caps at 100 and both ultimates spend it, pierce guard and strike only once', () => {
-  for (const id of ['santa', 'krampus'] as const) {
+  for (const id of ['santa', 'krampus', 'frost'] as const) {
     const game = duel(id, id)
     const [source, target] = game.fighters
     source.energy = 99
@@ -229,7 +229,7 @@ test('simultaneous last-stock ring-outs give both players a sudden-death stock a
 
 test('seeded CPU reproduces command traces and all four difficulty levels can win', () => {
   for (const cpu of ['easy', 'normal', 'hard', 'expert'] as const) {
-    for (const id of ['santa', 'krampus'] as const) {
+    for (const id of ['santa', 'krampus', 'bunny', 'frost'] as const) {
       const options: MatchOptions = { cpu, seed: 357, stocks: 1, fighters: [id, id] }
       const a = start(options)
       const b = start(options)
@@ -310,16 +310,18 @@ test('both fighters reach the high tier from spawn, descend to the wings and jum
 
 test('CPU can pursue a stationary opponent on each passable ledge and drop to the deck', () => {
   for (const cpu of ['easy', 'normal', 'hard', 'expert'] as const) {
-    for (const id of ['santa', 'krampus'] as const) {
-      for (const platform of STAGE.platforms) {
-        const game = start({ cpu, fighters: ['santa', id], seed: 123 })
-        const [player, bot] = game.fighters
-        player.x = (platform.left + platform.right) / 2
-        player.y = platform.y
-        const trace = play(game, HZ * 12)
-        assert.ok(trace.some((e) => e.player === 1 && e.type === 'jump'))
-        assert.ok(trace.some((e) => e.player === 0 && (e.type === 'hit' || e.type === 'smash')))
-        assert.ok(bot.stocks === 3)
+    for (const id of ['santa', 'krampus', 'bunny', 'frost'] as const) {
+      for (const stage of ['workshop', 'dungeon'] as const) {
+        for (const platform of STAGES[stage].platforms) {
+          const game = start({ cpu, fighters: ['santa', id], seed: 123, stage })
+          const [player, bot] = game.fighters
+          player.x = (platform.left + platform.right) / 2
+          player.y = platform.y
+          const trace = play(game, HZ * 12)
+          assert.ok(trace.some((e) => e.player === 1 && e.type === 'jump'))
+          assert.ok(trace.some((e) => e.player === 0 && (e.type === 'hit' || e.type === 'smash')))
+          assert.ok(bot.stocks === 3)
+        }
       }
     }
   }
@@ -362,4 +364,148 @@ test('stacking jumps and a recovery above the highest ledge cannot self-KO, but 
   const trace = play(game, 90, { grab: true })
   assert.ok(trace.some((e) => e.type === 'ko' && e.y > STAGE.blast.ceiling))
   assert.equal(game.winner, 0)
+})
+
+test('the dungeon has wings over spawn and a central ledge that catches fighters and projectiles', () => {
+  const dungeon = start({ stage: 'dungeon' })
+  const workshop = start()
+  assert.equal(dungeon.stage, 'dungeon')
+  assert.equal(workshop.stage, 'workshop')
+  for (const game of [dungeon, workshop]) {
+    play(game, 60, { jump: true }, { jump: true })
+    const [a, b] = game.fighters
+    assert.equal(a.y, game.stage === 'dungeon' ? 3.05 : 0)
+    assert.equal(b.y, a.y)
+    play(game, 36, { down: true }, { down: true })
+    assert.equal(a.y, 0)
+    a.x = 0
+    play(game, 24, { jump: true })
+    play(game, 1)
+    play(game, 75, { jump: true })
+    assert.equal(a.y, game.stage === 'dungeon' ? 5.85 : 0)
+    assert.ok(a.grounded)
+    Object.assign(game.projectiles[0], { active: true, owner: 0, x: 0, y: 6.3, vx: 0, vy: -2 })
+    const explosion = play(game, 64).find((e) => e.type === 'explode')
+    assert.equal(explosion?.y, game.stage === 'dungeon' ? 6.1 : 0.25)
+  }
+})
+
+test('Spring Momentum ramps, caps and decays, and Bunny jumps higher but launches farther', () => {
+  const game = start({ fighters: ['bunny', 'santa'] })
+  const [bunny, santa] = game.fighters
+  bunny.x = -11
+  santa.x = 11
+  play(game, 20, { right: true })
+  assert.ok(bunny.momentum > 0 && bunny.momentum < 1)
+  const early = bunny.vx
+  play(game, 50, { right: true })
+  assert.ok(bunny.vx > early)
+  assert.equal(bunny.vx, FIGHTERS.bunny.run * (1 + SPRING.bonus))
+  assert.equal(bunny.momentum, 1)
+  play(game, 22)
+  assert.equal(bunny.momentum, 0)
+  play(game, 28, { jump: true }, { jump: true })
+  assert.ok(bunny.y > santa.y)
+  const fragile = duel('krampus', 'bunny'),
+    heavy = duel('krampus', 'santa')
+  play(fragile, 15, { heavy: true })
+  play(heavy, 15, { heavy: true })
+  assert.ok(fragile.fighters[1].vx > heavy.fighters[1].vx)
+})
+
+test('Egg Toss lobs into an explosion, Ice Shard travels flat and can be ducked', () => {
+  for (const id of ['bunny', 'frost'] as const) {
+    const game = start({ fighters: [id, 'santa'] })
+    play(game, 14, { special: true })
+    const shot = game.projectiles[0]
+    assert.ok(shot.active)
+    assert.equal(shot.kind, id === 'bunny' ? 'egg' : 'shard')
+    assert.equal(shot.vy === 0, id === 'frost')
+    const events = play(game, 55)
+    assert.equal(events.filter((e) => e.type === 'explode' && e.player === 0).length, 1)
+    assert.equal(game.fighters[1].damage, FIGHTERS[id].moves.special.damage)
+    assert.equal(shot.active, false)
+  }
+  const crouch = start({ fighters: ['frost', 'santa'] })
+  play(crouch, 110, { special: true }, { down: true })
+  assert.equal(crouch.fighters[1].damage, 0)
+  assert.ok(!crouch.projectiles.some((p) => p.active))
+})
+
+test('two Eggpocalypse volleys coexist, while a close volley pierces guard and allows a dodge between hits', () => {
+  const mirror = start({ fighters: ['bunny', 'bunny'] })
+  const [a, b] = mirror.fighters
+  a.x = -12
+  b.x = 12
+  a.energy = b.energy = 100
+  play(mirror, 45, { ultimate: true }, { ultimate: true })
+  const eggs = mirror.projectiles.filter((p) => p.active)
+  assert.equal(eggs.length, 2 * VOLLEY.lifts.length)
+  assert.ok(eggs.every((p) => p.kind === 'egg' && p.action === 'ultimate'))
+  assert.equal(a.energy + b.energy, 0)
+  play(mirror, 135)
+  assert.ok(eggs.every((p) => !p.active))
+  const direct = duel('bunny'),
+    dodge = duel('bunny')
+  direct.fighters[0].energy = dodge.fighters[0].energy = 100
+  const events = play(direct, 80, { ultimate: true }, { block: true })
+  assert.equal(events.filter((e) => e.type === 'explode').length, 5)
+  assert.equal(direct.fighters[1].damage, FIGHTERS.bunny.moves.ultimate.damage * 5)
+  play(dodge, 14, { ultimate: true })
+  play(dodge, 70, {}, { dodge: true })
+  assert.ok(dodge.fighters[1].damage > 0 && dodge.fighters[1].damage < direct.fighters[1].damage)
+})
+
+test('Frostbite requires two recent unguarded ice hits, slows once without refreshing and grants immunity', () => {
+  const game = duel('frost', 'santa')
+  const [jack, target] = game.fighters
+  function strike(block = false) {
+    jack.x = -0.7
+    target.x = 0.7
+    play(game, 1, { light: true }, { block })
+    play(game, 26, {}, { block })
+  }
+  strike(true)
+  strike()
+  assert.equal(target.slow, 0)
+  play(game, FROSTBITE.window)
+  strike()
+  assert.equal(target.slow, 0)
+  strike()
+  assert.ok(target.slow > 0)
+  const slow = target.slow
+  strike()
+  assert.ok(target.slow < slow)
+  play(game, 10, {}, { right: true })
+  assert.equal(target.vx, FIGHTERS.santa.run * FROSTBITE.speed)
+  play(game, target.slow)
+  assert.equal(target.frostImmune, FROSTBITE.immunity)
+  strike()
+  strike()
+  assert.equal(target.slow, 0)
+  play(game, target.frostImmune)
+  strike()
+  strike()
+  assert.ok(target.slow > 0)
+})
+
+test('Absolute Zero reaches vertically across a platform, respects its boundary and can be dodged', () => {
+  const game = start({ fighters: ['frost', 'bunny'], stage: 'dungeon' })
+  const [a, b] = game.fighters
+  a.x = b.x = 0
+  b.y = 5.85
+  a.energy = 100
+  play(game, 22, { ultimate: true })
+  assert.equal(b.slow, FROSTBITE.slow)
+  assert.equal(b.damage, FIGHTERS.frost.moves.ultimate.damage)
+  const far = start({ fighters: ['frost', 'krampus'] })
+  far.fighters[0].energy = 100
+  play(far, 58, { ultimate: true })
+  assert.equal(far.fighters[1].damage, 0)
+  const evade = duel('frost')
+  evade.fighters[0].energy = 100
+  play(evade, 18, { ultimate: true })
+  play(evade, 40, {}, { dodge: true })
+  assert.equal(evade.fighters[1].damage, 0)
+  assert.equal(evade.fighters[1].slow, 0)
 })

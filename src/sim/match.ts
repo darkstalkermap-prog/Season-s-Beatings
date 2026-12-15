@@ -1,11 +1,32 @@
-import type { GameState, Input, MatchEvent, MatchOptions, Projectile } from '../types'
+import type {
+  GameState,
+  Input,
+  MatchEvent,
+  MatchOptions,
+  Projectile,
+  ProjectileKind,
+  StageId,
+} from '../types'
 import { Cpu } from './ai'
 import { Brawler } from './fighter'
 import type { Emit } from './fighter'
-import { FIGHTERS, HZ, STAGE, THROW_DELAY, isAttack, landingY } from './rules'
-import type { Attack } from './rules'
+import {
+  FIGHTERS,
+  HZ,
+  PROJECTILE_CAPACITY,
+  SPECIAL_SHOTS,
+  STAGES,
+  THROW_DELAY,
+  VOLLEY,
+  isAttack,
+  landingY,
+} from './rules'
+import type { Attack, Stage } from './rules'
+
+type Shot = Projectile & { earlyEgg: boolean }
 
 type Contact = {
+  earlyEgg?: boolean
   action: Attack
   direction: number
   momentum: number
@@ -18,7 +39,7 @@ function gain(fighter: Brawler, amount: number, emit: Emit) {
   if (fighter.energy === 100) emit('ready', fighter.index)
 }
 
-function separate(a: Brawler, b: Brawler) {
+function separate(a: Brawler, b: Brawler, stage: Stage) {
   if (!a.grounded || !b.grounded || a.y !== b.y || Math.abs(a.x - b.x) > 1.2) return
   if (
     a.action === 'dodge' ||
@@ -33,16 +54,16 @@ function separate(a: Brawler, b: Brawler) {
     return
   const left = a.x <= b.x ? a : b
   const right = a === left ? b : a
-  const platform = a.y > 0 ? STAGE.platforms.find((p) => left.x >= p.left && right.x <= p.right) : undefined
-  const start = platform?.left ?? -STAGE.edge
-  const end = platform?.right ?? STAGE.edge
+  const platform = a.y > 0 ? stage.platforms.find((p) => left.x >= p.left && right.x <= p.right) : undefined
+  const start = platform?.left ?? -stage.edge
+  const end = platform?.right ?? stage.edge
   const mid = Math.min(end - 0.6, Math.max(start + 0.6, (left.x + right.x) * 0.5))
   left.x = mid - 0.6
   right.x = mid + 0.6
 }
 
-function outside(f: Brawler) {
-  const { floor, ceiling, side } = STAGE.blast
+function outside(f: Brawler, stage: Stage) {
+  const { floor, ceiling, side } = stage.blast
   return Math.abs(f.x) > side || f.y < floor || f.y > ceiling
 }
 
@@ -51,14 +72,19 @@ function outside(f: Brawler) {
  * history belong to the match. Neither the clock nor the renderer drives a collision.
  */
 export class Match implements GameState {
+  readonly stage: StageId
+  private readonly layout: Stage
   readonly fighters: [Brawler, Brawler]
-  readonly projectiles: Projectile[] = Array.from({ length: 4 }, () => ({
+  readonly projectiles: Shot[] = Array.from({ length: PROJECTILE_CAPACITY }, () => ({
     active: false,
     x: 0,
     y: 0,
     vx: 0,
     vy: 0,
     owner: 0,
+    kind: 'present',
+    action: 'special',
+    earlyEgg: false,
   }))
   readonly events: MatchEvent[] = []
   winner: number | null = null
@@ -68,11 +94,13 @@ export class Match implements GameState {
   private contacts: [Contact | null, Contact | null] = [null, null]
 
   constructor(options: MatchOptions) {
+    this.stage = options.stage ?? 'workshop'
+    this.layout = STAGES[this.stage]
     this.fighters = [
-      new Brawler(options.fighters[0], 0, options.stocks),
-      new Brawler(options.fighters[1], 1, options.stocks),
+      new Brawler(options.fighters[0], 0, options.stocks, this.layout),
+      new Brawler(options.fighters[1], 1, options.stocks, this.layout),
     ]
-    this.cpu = options.cpu ? new Cpu(options.cpu, options.seed ?? 41325) : null
+    this.cpu = options.cpu ? new Cpu(options.cpu, options.seed ?? 41325, this.layout) : null
   }
 
   private emit: Emit = (type, player, x, y) => {
@@ -100,7 +128,7 @@ export class Match implements GameState {
     }
     a.advance(this.emit)
     b.advance(this.emit)
-    separate(a, b)
+    separate(a, b, this.layout)
 
     // Collect both contacts before applying either so same-frame hits can trade.
     this.contacts[0] = this.melee(a, b)
@@ -118,8 +146,8 @@ export class Match implements GameState {
     }
     if (a.action !== 'grab') b.held = false
     if (b.action !== 'grab') a.held = false
-    if (a.action !== 'ko' && outside(a)) this.knockout(a)
-    if (b.action !== 'ko' && outside(b)) this.knockout(b)
+    if (a.action !== 'ko' && outside(a, this.layout)) this.knockout(a)
+    if (b.action !== 'ko' && outside(b, this.layout)) this.knockout(b)
     if (!a.stocks && !b.stocks) {
       // A double KO on the last stock grants both players one sudden-death stock.
       a.stocks = b.stocks = 1
@@ -142,17 +170,11 @@ export class Match implements GameState {
       return { action, direction: f.facing, momentum: 0, thrown: true }
     }
     if (f.connected || !f.active) return null
-    if (move.kind === 'present') {
-      f.connected = true
-      const gift = this.projectiles.find((p) => !p.active)
-      if (gift) {
-        gift.active = true
-        gift.owner = f.index
-        gift.x = f.x + f.facing * 0.8
-        gift.y = f.y + 1.15
-        gift.vx = f.facing * 10.8
-        gift.vy = 4.3
-      }
+    if (move.kind === 'present' || move.kind === 'egg' || move.kind === 'shard') {
+      const volley = action === 'ultimate'
+      const shot = volley ? (f.frame - move.startup) / VOLLEY.interval : 0
+      if (Number.isInteger(shot)) this.shoot(f, move.kind, volley, shot)
+      f.connected = !volley || shot >= VOLLEY.lifts.length - 1
       return null
     }
     if (target.action === 'ko' || target.invulnerable || target.held) return null
@@ -175,24 +197,49 @@ export class Match implements GameState {
     return { action, direction, momentum: Math.max(0, f.vx * direction), thrown: false }
   }
 
-  private fly(p: Projectile) {
+  private shoot(f: Brawler, kind: ProjectileKind, volley: boolean, index: number) {
+    const p = this.projectiles.find((shot) => !shot.active)
+    if (!p) return
+    const shot = SPECIAL_SHOTS[kind]
+    p.active = true
+    p.kind = kind
+    p.owner = f.index
+    p.action = volley ? 'ultimate' : 'special'
+    p.earlyEgg = volley && index < VOLLEY.lifts.length - 1
+    p.x = f.x + f.facing * 0.8
+    p.y = f.y + (kind === 'shard' ? 1.38 : 1.15)
+    p.vx = f.facing * (volley ? VOLLEY.speed : shot.speed)
+    p.vy = volley ? VOLLEY.lifts[index] : shot.lift
+  }
+
+  private fly(p: Shot) {
     const target = this.fighters[1 - p.owner]
-    p.vy -= 17 / HZ
+    const physics = p.action === 'ultimate' ? VOLLEY : SPECIAL_SHOTS[p.kind]
+    p.vy -= physics.gravity / HZ
     p.x += p.vx / HZ
     const next = p.y + p.vy / HZ
-    const floor = landingY(p.x, p.y - 0.25, next - 0.25, false)
+    const floor = landingY(p.x, p.y - 0.25, next - 0.25, false, this.layout)
     p.y = floor !== null ? floor + 0.25 : next
     const dx = target.x - p.x
-    const dy = target.y + (target.action === 'crouch' ? 0.55 : 1) - p.y
+    const crouch = target.action === 'crouch'
+    const dy = target.y + (crouch ? 0.55 : 1) - p.y
     const valid = target.action !== 'ko' && !target.invulnerable && !target.held
-    if (floor !== null || (valid && Math.abs(dx) <= 0.8 && Math.abs(dy) < 1.08)) {
+    // Flat shards sail over a crouching target. Lobbed attacks detonate on the floor as well.
+    const height = p.kind === 'shard' && crouch ? 0.64 : 1.08
+    if (floor !== null || (valid && Math.abs(dx) <= 0.8 && Math.abs(dy) < height)) {
       this.emit('explode', p.owner, p.x, p.y)
-      const radius = FIGHTERS[this.fighters[p.owner].id].moves.special.reach
+      const radius = FIGHTERS[this.fighters[p.owner].id].moves[p.action].reach
       if (valid && dx * dx + dy * dy <= radius * radius && !this.contacts[p.owner]) {
-        this.contacts[p.owner] = { action: 'special', direction: Math.sign(p.vx), momentum: 0, thrown: false }
+        this.contacts[p.owner] = {
+          action: p.action,
+          direction: Math.sign(p.vx),
+          momentum: 0,
+          thrown: false,
+          earlyEgg: p.earlyEgg,
+        }
       }
       p.active = false
-    } else if (Math.abs(p.x) > STAGE.blast.side || p.y < STAGE.blast.floor) {
+    } else if (Math.abs(p.x) > this.layout.blast.side || p.y < this.layout.blast.floor) {
       p.active = false
     }
   }
@@ -222,16 +269,19 @@ export class Match implements GameState {
       this.emit('block', target.index)
       return
     }
+    if (FIGHTERS[source.id].passive === 'frostbite' && !thrown) target.frostbite(action === 'ultimate')
     target.damage += move.damage
     // Damage increases launch speed. Only melee swings inherit running momentum.
     const boost = action === 'light' || action === 'heavy' ? momentum * 0.09 : 0
     const scaling = Math.min(1.14, 0.72 + 0.0046 * target.damage)
     const speed = ((move.base + target.damage * move.growth + boost) * scaling) / stats.weight
-    target.vx = direction * speed * 1.12
-    target.vy = speed * move.slope
+    // The early eggs stagger briefly. Leave a window to dodge before the finisher.
+    const launch = contact.earlyEgg ? speed * 0.25 : speed
+    target.vx = direction * launch * 1.12
+    target.vy = launch * move.slope
     target.grounded = false
-    target.enter('hurt', Math.min(32, move.stun + Math.floor(target.damage / 9)))
-    const smash = action === 'heavy' || action === 'ultimate' || thrown || speed > 15
+    target.enter('hurt', contact.earlyEgg ? 4 : Math.min(32, move.stun + Math.floor(target.damage / 9)))
+    const smash = action === 'heavy' || (action === 'ultimate' && !contact.earlyEgg) || thrown || launch > 15
     this.freeze = Math.max(this.freeze, smash ? 5 : 3)
     this.emit(smash ? 'smash' : 'hit', target.index)
     source.streak = this.tick - source.lastHit < 120 ? Math.min(source.streak + 1, 3) : 0

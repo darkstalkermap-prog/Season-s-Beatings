@@ -1,4 +1,4 @@
-import type { Action, FighterId } from '../types'
+import type { Action, FighterId, ProjectileKind, StageId } from '../types'
 
 export const HZ = 60
 export const STAGE = {
@@ -11,6 +11,28 @@ export const STAGE = {
   ],
   blast: { side: 20, floor: -7, ceiling: 15 },
 }
+export type Stage = typeof STAGE
+export const STAGES: Record<StageId, Stage> = {
+  workshop: STAGE,
+  dungeon: {
+    ...STAGE,
+    platforms: [
+      { left: -9.5, right: -4.25, y: 3.05 },
+      { left: 4.25, right: 9.5, y: 3.05 },
+      { left: -3, right: 3, y: 5.85 },
+    ],
+  },
+}
+// Two simultaneous five-egg volleys with space for in-flight specials.
+export const PROJECTILE_CAPACITY = 16
+export const SPECIAL_SHOTS = {
+  present: { speed: 10.8, lift: 4.3, gravity: 17, range: 8 },
+  egg: { speed: 13.5, lift: 4.4, gravity: 18, range: 9 },
+  shard: { speed: 17, lift: 0, gravity: 0, range: 11 },
+}
+export const VOLLEY = { speed: 19.25, lifts: [2.5, 4, 6.8, 4.15, 3.25], gravity: 10.2, interval: 8 }
+export const FROSTBITE = { window: 150, slow: 72, immunity: 120, speed: 0.74 }
+export const SPRING = { frames: 60, bonus: 0.15 }
 export const GRAVITY = 31
 export const MAX_FALL = 21
 export const DODGE = { duration: 23, safeFrames: 13, cooldown: 38 }
@@ -29,7 +51,7 @@ export type Move = {
   growth: number
   slope: number
   stun: number
-} & ({ kind?: 'present' | 'burst' } | { kind: 'charge'; speed: number })
+} & ({ kind?: ProjectileKind | 'burst' } | { kind: 'charge'; speed: number })
 
 interface Stats {
   run: number
@@ -37,6 +59,7 @@ interface Stats {
   weight: number
   guard: number
   energy: { block: number; heavyBonus: number; streakBonus: number }
+  passive?: 'momentum' | 'frostbite'
   moves: Record<Attack, Move>
 }
 
@@ -66,6 +89,32 @@ export const FIGHTERS: Record<FighterId, Stats> = {
       ultimate: { startup: 20, active: 9, recovery: 22, damage: 32, reach: 4.8, height: 4.8, base: 11, growth: .155, slope: .8, stun: 20, kind: 'burst' },
     },
   },
+  bunny: {
+    run: 10.3, jump: 17.35, weight: .925, guard: .24,
+    energy: { block: 9, heavyBonus: 0, streakBonus: 0 },
+    passive: 'momentum',
+    moves: {
+      light:    { startup: 3, active: 4, recovery: 9, damage: 8, reach: 1.55, height: 1.8, base: 4, growth: .094, slope: .67, stun: 8 },
+      heavy:    { startup: 9, active: 6, recovery: 16, damage: 16, reach: 2.14, height: 2.35, base: 7.6, growth: .13, slope: .76, stun: 14 },
+      special:  { startup: 7, active: 1, recovery: 22, damage: 12, reach: 1.44, height: 1.44, base: 6.5, growth: .105, slope: .79, stun: 12, kind: 'egg' },
+      recovery: { startup: 1, active: 12, recovery: 16, damage: 9, reach: 1.29, height: 2.5, base: 4.2, growth: .054, slope: 2, stun: 10 },
+      grab:     { startup: 5, active: 4, recovery: 18, damage: 11, reach: 1.14, height: 1.6, base: 6.4, growth: .099, slope: 1.03, stun: 12 },
+      ultimate: { startup: 12, active: 33, recovery: 17, damage: 7, reach: 1.6, height: 1.6, base: 10.8, growth: .134, slope: .74, stun: 18, kind: 'egg' },
+    },
+  },
+  frost: {
+    run: 8.6, jump: 15.5, weight: .98, guard: .28,
+    energy: { block: 9, heavyBonus: 0, streakBonus: 0 },
+    passive: 'frostbite',
+    moves: {
+      light:    { startup: 5, active: 5, recovery: 12, damage: 8, reach: 1.85, height: 1.9, base: 4.6, growth: .096, slope: .7, stun: 10 },
+      heavy:    { startup: 13, active: 7, recovery: 19, damage: 17, reach: 2.35, height: 2.35, base: 7.5, growth: .128, slope: .82, stun: 15, kind: 'burst' },
+      special:  { startup: 10, active: 1, recovery: 27, damage: 13, reach: 1.32, height: 1.32, base: 6.65, growth: .112, slope: .70, stun: 13, kind: 'shard' },
+      recovery: { startup: 1, active: 13, recovery: 21, damage: 10, reach: 1.5, height: 2.6, base: 4.2, growth: .055, slope: 1.95, stun: 12 },
+      grab:     { startup: 7, active: 4, recovery: 19, damage: 12, reach: 1.18, height: 1.6, base: 6.7, growth: .108, slope: .88, stun: 14 },
+      ultimate: { startup: 21, active: 13, recovery: 22, damage: 27, reach: 6.2, height: 6.2, base: 10, growth: .136, slope: .95, stun: 19, kind: 'burst' },
+    },
+  },
 }
 
 export function isAttack(action: Action): action is Attack {
@@ -80,13 +129,13 @@ export function isAttack(action: Action): action is Attack {
 }
 
 // One-way platforms collide only while crossing the top surface from above.
-export function landingY(x: number, fromY: number, toY: number, drop: boolean) {
+export function landingY(x: number, fromY: number, toY: number, drop: boolean, stage: Stage = STAGE) {
   if (!drop) {
-    for (const platform of STAGE.platforms) {
+    for (const platform of stage.platforms) {
       if (x >= platform.left && x <= platform.right && fromY >= platform.y && toY <= platform.y) {
         return platform.y
       }
     }
   }
-  return Math.abs(x) <= STAGE.edge && fromY >= 0 && toY <= 0 ? 0 : null
+  return Math.abs(x) <= stage.edge && fromY >= 0 && toY <= 0 ? 0 : null
 }

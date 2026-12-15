@@ -1,6 +1,7 @@
 import type { FighterId, SoundName } from './types'
+import { FIGHTERS, HZ, VOLLEY } from './sim/rules'
 
-type Track = 'menu' | 'battle' | 'victory' | 'defeat' | 'silent'
+type Track = 'menu' | 'battle' | 'dungeon' | 'victory' | 'defeat' | 'silent'
 
 // Original scores in MIDI pitches. Each bar gives bass and two inner voices,
 // then one lead note per eighth (zero lets the previous note ring).
@@ -43,9 +44,37 @@ const midnightMarch: Bar[] = [
   [45, 55, 61, 81, 0, 0, 0, 0, 0, 0, 0],
 ]
 
+// Cinder Canticle. Four rolling triplets per bar, grouped here by beat.
+// The descending organ line returns over a different bass before the final toll.
+// prettier-ignore
+const cinderCanticle: Bar[] = [
+  [40, 55, 59,  71, 0, 0,  67, 0,66,  64, 0, 0,   0, 0,59],
+  [38, 54, 57,  66, 0,69,  74, 0, 0,  69, 0, 0,  66, 0,62],
+  [36, 52, 55,  67, 0, 0,  64, 0,62,  60, 0, 0,  64, 0,67],
+  [35, 51, 57,  66, 0, 0,  63, 0, 0,  59, 0, 0,   0, 0, 0],
+  [33, 52, 60,  64, 0,69,  72, 0, 0,  71, 0,69,  64, 0, 0],
+  [40, 55, 59,  67, 0,71,  76, 0, 0,  74, 0,71,  67, 0, 0],
+  [36, 52, 55,  72, 0, 0,  76, 0,79,  78, 0,76,  72, 0, 0],
+  [35, 51, 57,  75, 0, 0,   0, 0,71,  66, 0, 0,   0, 0, 0],
+  [40, 55, 59,  71, 0, 0,  67, 0,66,  64, 0, 0,   0, 0,59],
+  [36, 52, 55,  67, 0, 0,  64, 0,62,  60, 0, 0,  64, 0,67],
+  [33, 52, 60,  69, 0, 0,  64, 0,62,  60, 0, 0,  64, 0,69],
+  [35, 51, 57,  71, 0, 0,  66, 0,63,  59, 0, 0,   0, 0, 0],
+  [36, 52, 55,  60, 0,64,  67, 0, 0,  72, 0, 0,  71, 0,67],
+  [38, 54, 57,  62, 0,66,  69, 0, 0,  74, 0, 0,  72, 0,69],
+  [40, 55, 59,  71, 0, 0,  79, 0,78,  76, 0, 0,  71, 0,67],
+  [35, 51, 57,  66, 0, 0,  63, 0, 0,  59, 0, 0,   0, 0, 0],
+]
+
+const scores = {
+  menu: { bars: workshopWaltz, tempo: 114, gain: 1 },
+  battle: { bars: midnightMarch, tempo: 148, gain: 1 },
+  dungeon: { bars: cinderCanticle, tempo: 168, gain: 0.74 },
+}
+
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
 const level = (value: number) => Math.min(1, Math.max(0, value))
-type Voice = 'sine' | 'triangle' | 'noise' | 'horn'
+type Voice = 'sine' | 'triangle' | 'noise' | 'horn' | 'organ'
 
 // The public facade can receive preferences and track changes before the
 // first user gesture. Never open a browser audio device at module load.
@@ -102,6 +131,7 @@ class Mixer {
   private musicEnabled = true
   private noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate)
   private horn = this.ctx.createPeriodicWave(new Float32Array(6), [0, 1, 0.56, 0.35, 0.17, 0.08])
+  private organ = this.ctx.createPeriodicWave(new Float32Array(9), [0, 1, 0.32, 0.08, 0.4, 0, 0.14, 0, 0.07])
   private lastHover = -1
 
   constructor() {
@@ -172,7 +202,7 @@ class Mixer {
       source.connect(filter).connect(env)
     } else {
       source = this.ctx.createOscillator()
-      if (voice === 'horn') source.setPeriodicWave(this.horn)
+      if (voice === 'horn' || voice === 'organ') source.setPeriodicWave(this[voice])
       else source.type = voice
       pitch = source.frequency
       source.connect(env)
@@ -207,10 +237,10 @@ class Mixer {
       return
     }
 
-    const battle = track === 'battle'
-    const eighth = battle ? 30 / 148 : 30 / 114
-    const beats = battle ? 8 : 6
-    const score = battle ? midnightMarch : workshopWaltz
+    const { bars: score, tempo, gain } = scores[track]
+    this.part.gain.value = gain
+    const eighth = 30 / tempo
+    const beats = score[0]!.length - 3
     let step = 0
     let next = now + 0.035
     const schedule = () => {
@@ -222,13 +252,43 @@ class Mixer {
         const bar = Math.floor(step / beats)
         const row = score[bar % score.length]!
         const secondPass = Math.floor(bar / score.length) % 2 === 1
-        if (this.musicEnabled) this.arrange(row, step % beats, next, battle, bar % 4 === 3, secondPass)
+        if (this.musicEnabled) {
+          const cadence = bar % 4 === 3
+          if (track === 'dungeon') this.dungeon(row, step % beats, next, cadence, secondPass)
+          else this.arrange(row, step % beats, next, track === 'battle', cadence, secondPass)
+        }
         next += eighth
         step++
       }
     }
     schedule()
     this.clock = window.setInterval(schedule, 46)
+  }
+
+  private dungeon(row: Bar, i: number, t: number, cadence: boolean, vary: boolean) {
+    const [root, mid, high] = row
+    const lead = row[i + 3]
+    const bus = this.part
+    if (!i) {
+      this.bell(bus, t, root + 12, 0.09, 1.94)
+      for (const pitch of [mid, high])
+        this.note(bus, t, 'organ', hz(pitch), 0.046, 2.27, undefined, 0.18, 0.76)
+    }
+    if (lead) {
+      const short = row[i + 4] !== 0
+      const long = !short && row[i + 5] === 0
+      this.note(bus, t, 'organ', hz(lead), 0.095, long ? 0.64 : short ? 0.21 : 0.4, undefined, 0.024, 0.61)
+      if (vary || long) this.bell(bus, t, lead + 12, 0.038, 0.91)
+    }
+    // A low drum on the downbeats, a short chain rattle on the backbeats.
+    if (i === 0 || i === 6 || (vary && i === 5)) this.note(bus, t, 'sine', 104, 0.17, 0.38, 41)
+    if (i === 3 || i === 9 || (cadence && i === 11)) {
+      this.note(bus, t, 'triangle', 161, 0.092, 0.22, 84)
+      this.note(bus, t, 'noise', 3900, 0.12, 0.26, 770)
+      this.note(bus, t + 0.057, 'noise', 4400, 0.08, 0.12, 1800)
+    }
+    if (i % 3 === 0) this.note(bus, t, 'horn', hz(root), 0.12, 0.44, undefined, 0.014, 0.35)
+    if (i % 3 === 2) this.note(bus, t, 'triangle', hz(i % 2 ? high : mid), 0.077, 0.24)
   }
 
   private arrange(row: Bar, i: number, t: number, battle: boolean, cadence: boolean, vary: boolean) {
@@ -305,9 +365,16 @@ class Mixer {
       this.note(bus, t, 'triangle', pitch, gain, length, pitch / 4, 0.003)
     const chimes = (keys: number[], gap: number, gain: number, length: number) =>
       keys.forEach((key, i) => this.bell(bus, t + i * gap, key, gain, length))
-    // Santa's bright sleigh bells vs Krampus's lower rattling chains.
+    // The small up/down pitch curls give Bunny a spring-loaded attack.
+    const hop = (at: number, pitch: number, gain: number) => {
+      this.note(bus, at, 'triangle', pitch, gain, 0.12, pitch * 2.75, 0.008, 0.41)
+      this.note(bus, at + 0.061, 'sine', pitch * 2.12, gain * 0.76, 0.19, pitch * 1.69)
+    }
+    // Santa's sleigh bells, Krampus's rattling chains and Frost's glassy harmonics.
     const accent = (gain: number) => {
       if (santa) chimes([86, 93], 0.038, gain, 0.28)
+      else if (id === 'bunny') hop(t, 203, gain * 1.6)
+      else if (id === 'frost') chimes([90, 83, 88], 0.019, gain * 0.74, 0.44)
       else {
         this.note(bus, t, 'horn', 158, gain * 1.7, 0.31, 62, 0.041)
         chimes([70, 76, 69], 0.046, gain * 0.8, 0.16)
@@ -336,7 +403,9 @@ class Mixer {
         break
       case 'jump':
         air(520, 2400, 0.165, 0.27, 0.051)
-        this.note(bus, t, 'sine', santa ? 128 : 92, 0.11, 0.19, santa ? 420 : 326)
+        if (id === 'bunny') hop(t, 155, 0.093)
+        else if (id === 'frost') chimes([71, 83], 0.05, 0.051, 0.35)
+        else this.note(bus, t, 'sine', santa ? 128 : 92, 0.11, 0.19, santa ? 420 : 326)
         break
       case 'land':
         air(1100, 300, 0.18, 0.15)
@@ -347,17 +416,46 @@ class Mixer {
         break
       case 'light':
       case 'heavy':
+        if (name === 'heavy' && id === 'frost') {
+          const bloom = FIGHTERS.frost.moves.heavy.startup / HZ
+          air(720, 5900, 0.29, 0.44, bloom)
+          this.note(bus, t + bloom, 'sine', 342, 0.19, 0.27, 68)
+          this.bell(bus, t + bloom, 88, 0.086, 0.69)
+          break
+        }
+        if (name === 'heavy' && id === 'bunny') {
+          const kick = FIGHTERS.bunny.moves.heavy.startup / HZ
+          air(2300, 310, 0.41, 0.34, kick)
+          hop(t, 258, 0.13)
+          this.note(bus, t + kick, 'triangle', 342, 0.21, 0.19, 93)
+          break
+        }
         air(2300, 320, 0.38, name === 'heavy' ? 0.43 : 0.24, name === 'heavy' ? 0.105 : 0.053)
         accent(name === 'heavy' ? 0.083 : 0.047)
         break
       case 'special':
+        if (id === 'bunny') {
+          thump(392, 0.13, 0.19)
+          hop(t + FIGHTERS.bunny.moves.special.startup / HZ, 283, 0.16)
+          air(430, 2400, 0.23, 0.34, 0.091)
+          break
+        }
+        if (id === 'frost') {
+          const launch = FIGHTERS.frost.moves.special.startup / HZ
+          air(1400, 6400, 0.24, 0.39, launch)
+          chimes([71, 78, 83], 0.048, 0.065, 0.32)
+          this.note(bus, t + launch, 'sine', 1490, 0.089, 0.34, 430)
+          break
+        }
         thump(santa ? 346 : 225, 0.18, 0.26)
         air(2800, 340, 0.36, 0.37, 0.061)
         accent(0.098)
         break
       case 'recovery':
         air(490, 3800, 0.25, 0.46, 0.105)
-        this.note(bus, t, 'horn', santa ? 205 : 82, 0.13, 0.44, santa ? 820 : 329, 0.045)
+        if (id === 'bunny') hop(t + 0.094, 338, 0.114)
+        else if (id === 'frost') this.note(bus, t, 'sine', 246, 0.132, 0.49, 1480, 0.058)
+        else this.note(bus, t, 'horn', santa ? 205 : 82, 0.13, 0.44, santa ? 820 : 329, 0.045)
         accent(0.083)
         break
       case 'grab':
@@ -365,6 +463,28 @@ class Mixer {
         air(1540, 332, 0.37, 0.29)
         break
       case 'ultimate':
+        if (id === 'bunny') {
+          const { startup } = FIGHTERS.bunny.moves.ultimate
+          air(520, 2500, 0.29, 0.49, 0.16)
+          thump(347, 0.29, 0.39)
+          const barrage = [62, 66, 69, 74, 78]
+          VOLLEY.lifts.forEach((_, i) => {
+            const pitch = barrage[i % barrage.length]!
+            const at = t + (startup + VOLLEY.interval * i) / HZ
+            hop(at, hz(pitch - 12), 0.157)
+            this.bell(bus, at, pitch + 12, 0.082, 0.36)
+          })
+          break
+        }
+        if (id === 'frost') {
+          const freeze = FIGHTERS.frost.moves.ultimate.startup / HZ
+          air(290, 4700, 0.35, 0.99, freeze)
+          chimes([90, 88, 83, 78, 76, 71], 0.052, 0.089, 0.87)
+          this.note(bus, t + freeze, 'sine', 196, 0.34, 0.71, 42)
+          this.note(bus, t + freeze, 'noise', 5600, 0.28, 0.69, 510)
+          this.bell(bus, t + freeze, 88, 0.095, 1.36)
+          break
+        }
         this.note(bus, t, 'horn', 57, 0.24, 0.85, 225, 0.18)
         chimes(santa ? [62, 69, 74, 81, 86] : [62, 65, 70, 73, 77], 0.057, 0.13, 0.84)
         air(840, 4900, 0.23, 0.61, 0.19)
@@ -381,6 +501,18 @@ class Mixer {
         chimes([79, 90], 0.009, 0.085, 0.52)
         break
       case 'explode':
+        if (id === 'bunny') {
+          thump(452, 0.217, 0.23)
+          air(2300, 460, 0.27, 0.22)
+          this.note(bus, t + 0.028, 'sine', 920, 0.087, 0.12, 270)
+          break
+        }
+        if (id === 'frost') {
+          thump(556, 0.162, 0.24)
+          air(5900, 970, 0.3, 0.27)
+          chimes([95, 88, 90], 0.034, 0.057, 0.46)
+          break
+        }
         air(1900, 130, 0.69, 0.8)
         thump(186, 0.39, 0.58)
         break

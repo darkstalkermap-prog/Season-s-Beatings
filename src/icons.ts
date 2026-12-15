@@ -1,5 +1,7 @@
 // Hand-drawn on a 24px grid. All icons inherit the control's foreground colour.
 const shapes = {
+  cube: '<path d="M12 1 22 6.5V17.5L12 23 2 17.5V6.5ZM2 6.5 12 12 22 6.5M12 12v11"/>',
+  zoom: '<circle cx="10" cy="10" r="7"/><path d="M15 15 22 22M7 10h6m-3-3v6"/>',
   keyboard:
     '<rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8 15h8"/>',
   play: '<path fill="currentColor" stroke="none" d="M4 3q0-2 2-1l16 9q2 1 0 2L6 22q-2 1-2-1Z"/>',

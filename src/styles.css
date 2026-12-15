@@ -472,29 +472,38 @@ header .tag {
   font-size: calc(1.4 * var(--u));
   letter-spacing: 0.1em;
 }
-.cards {
-  display: flex;
-  gap: calc(3.2 * var(--u));
-  position: relative;
+.select {
+  gap: calc(var(--u) * 1.55);
 }
-.fighter {
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(1.65 * var(--u));
+  width: calc(84 * var(--u));
+}
+.card {
   position: relative;
-  width: calc(25.6 * var(--u));
-  height: calc(27.6 * var(--u));
-  border: 3px solid var(--player);
+  height: calc(26.7 * var(--u));
+  border: max(2px, calc(0.2 * var(--u))) solid var(--player, #475b86);
   background: #0b112d;
   box-shadow: 0 0.4em 1em #010719;
-  border-radius: 1em;
-  text-align: left;
+  border-radius: calc(1.1 * var(--u));
   transition: transform 0.17s;
 }
-.fighter.p1 {
+.card:is(.p1, .p2) {
   box-shadow:
-    0 0 1.3em color-mix(in srgb, var(--p1) 36%, transparent),
+    0 0 1.35em color-mix(in srgb, var(--player) 34%, transparent),
     0 0.4em 1em #010719;
 }
-.fighter:hover {
-  transform: translateY(-0.4em);
+.card:hover {
+  transform: translateY(-0.22em);
+}
+.fighter {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  text-align: left;
 }
 .portrait {
   background-image: url('/art/roster.webp');
@@ -503,14 +512,19 @@ header .tag {
   aspect-ratio: 1;
   width: 100%;
 }
-.portrait.krampus {
+.portrait.bunny,
+.portrait.frost {
+  background-image: url('/art/rivals.webp');
+}
+.portrait.krampus,
+.portrait.frost {
   background-position: right top;
 }
 .fighter .portrait {
-  border-radius: 0.85em;
+  border-radius: calc(0.9 * var(--u));
   position: absolute;
   top: 0;
-  mask-image: linear-gradient(black 38%, #0006 65%, transparent 83%);
+  mask-image: linear-gradient(black 40%, #000b 56%, transparent 82%);
 }
 .badge {
   position: absolute;
@@ -523,29 +537,29 @@ header .tag {
   transform: skew(-9deg);
   padding: 0.18em 0.58em;
   font: var(--display);
-  font-size: calc(2 * var(--u));
+  font-size: calc(1.78 * var(--u));
 }
 .details {
   position: absolute;
-  bottom: 0;
-  padding: 5%;
+  bottom: calc(4.15 * var(--u));
+  padding: 0 5%;
   width: 100%;
   text-shadow: 0 2px 4px #020a20;
 }
 .details h2 {
-  font-size: calc(3.25 * var(--u));
+  font-size: calc(2.86 * var(--u));
   text-align: left;
 }
 .details strong {
-  font-size: calc(1.08 * var(--u));
+  font-size: calc(1.02 * var(--u));
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--player);
+  color: var(--player, #a3c4ff);
 }
 .special {
-  font: 800 calc(1.45 * var(--u)) var(--type);
+  font: 800 calc(1.38 * var(--u)) var(--type);
   color: var(--gold);
-  margin: 0.4em 0 0.15em;
+  margin: 0.36em 0 0.2em;
   text-transform: uppercase;
 }
 .special .icon {
@@ -553,25 +567,83 @@ header .tag {
 }
 .details p {
   color: #d6e4ff;
-  font-size: calc(1.1 * var(--u));
-  min-height: 2.7em;
+  font-size: calc(1.07 * var(--u));
+  height: 2.6em;
   line-height: 1.25;
 }
-.versus {
-  z-index: 1;
+.pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em;
   position: absolute;
-  top: 34%;
-  left: 50%;
-  transform: translateX(-50%) rotate(-8deg);
-  font:
-    400 calc(6 * var(--u))/0.9 Bangers,
-    sans-serif;
-  color: #ffe252;
-  -webkit-text-stroke: 0.08em #09142e;
-  paint-order: stroke fill;
-  text-shadow:
-    0 0.06em #d9570c,
-    0 0.12em #050c26;
+  bottom: 3.2%;
+  height: 10.2%;
+  width: 43.5%;
+  border: 1px solid #42547a;
+  border-radius: 0.3em;
+  font: 800 calc(1.36 * var(--u)) var(--type);
+  color: #c9dcf8;
+  background: linear-gradient(#233c62, #13223e);
+}
+.pick.p1 {
+  left: 5%;
+}
+.pick.p2 {
+  right: 5%;
+}
+.pick .icon {
+  font-size: 0.83em;
+}
+.fighter[aria-pressed='true'] .pick,
+.pick[aria-pressed='true'] {
+  background: var(--player);
+  color: #08152f;
+  border-color: var(--player);
+}
+.fighter:hover .pick,
+.pick:hover {
+  border-color: var(--player);
+  filter: brightness(1.2);
+}
+.venues {
+  display: flex;
+  gap: 0.6em;
+}
+.venue {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+  padding: 0.58em 0.85em;
+  font: var(--display);
+  font-size: 1.16em;
+  text-transform: uppercase;
+  border: max(1px, 0.1em) solid #52668e;
+  border-radius: 0.46em;
+  color: #d4e6ff;
+  background: linear-gradient(145deg, #265381, #0e254b);
+  box-shadow: 0 0.2em 0.5em #020a2a77;
+}
+.venue.dungeon {
+  background: linear-gradient(145deg, #7c3538, #2c193a);
+}
+.venue[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+  box-shadow:
+    0 0.12em 0 #a76419,
+    0 0 0.85em #ffcd491f;
+}
+.venue svg {
+  width: 2.86em;
+  color: #8adfff;
+}
+.venue.dungeon svg {
+  color: #ff965a;
+}
+.venue:hover {
+  filter: brightness(1.25);
 }
 .options,
 .options > *,
@@ -582,7 +654,7 @@ header .tag {
   gap: 0.5em;
 }
 .options {
-  gap: 1.5em;
+  gap: 1em;
   font: 800 calc(1.45 * var(--u)) var(--type);
   text-transform: uppercase;
   letter-spacing: 0.02em;
@@ -790,6 +862,16 @@ button.option:hover {
   .select header {
     padding-top: 4rem;
   }
+  .page.select {
+    --u: 1.05vw;
+    gap: 2vw;
+  }
+  .select h1 {
+    font-size: 5.4vw;
+  }
+  .select .options {
+    font-size: 1.8vw;
+  }
   .select .banner,
   .pause .banner,
   .result .banner {
@@ -816,30 +898,59 @@ button.option:hover {
   .select .tag {
     font-size: 1rem;
   }
-  .fighter {
-    height: calc(42 * var(--u));
-    border-radius: 0.75em;
+  .page.select {
+    --u: 2.22vw;
+    gap: 3vw;
   }
-  .details p {
-    font-size: 12px;
-    min-height: 5em;
+  .select h1 {
+    font-size: 7.5vw;
+  }
+  .cards {
+    grid-template-columns: repeat(2, 1fr);
+    width: 90vw;
+    gap: 3.8vw;
+  }
+  .card {
+    height: 52vw;
+  }
+  .details {
+    bottom: 19%;
   }
   .details h2 {
-    font-size: 1.6rem;
+    font-size: 6vw;
   }
-  .details strong,
-  .special,
+  .details strong {
+    font-size: 2.7vw;
+  }
+  .details p {
+    display: none;
+  }
+  .special {
+    font-size: 3.4vw;
+  }
   .badge {
-    font-size: 12px;
+    font-size: 4.4vw;
   }
-  .options {
-    font-size: 14px;
+  .pick {
+    height: 14%;
+    font-size: 3.7vw;
+  }
+  .select .options {
+    font-size: 3.6vw;
     gap: 0.6em;
     flex-wrap: wrap;
-    margin: 1rem 0;
   }
-  .options > span {
+  .venues {
     width: 100%;
+    justify-content: center;
+  }
+  .venue {
+    padding: 0.7em 0.5em;
+    font-size: 1.02em;
+    gap: 0.4em;
+  }
+  .venue svg {
+    width: 2.4em;
   }
   .guide {
     grid-template-columns: 1fr;
@@ -1212,20 +1323,36 @@ button.option:hover {
   .guide {
     font-size: 1em;
   }
-  .select .details p {
-    font-size: max(8px, 1.1vw);
-  }
   .page.select {
-    gap: 2.5dvh;
+    gap: 2dvh;
   }
-  .badge {
-    font-size: 2.5vw;
+  .select .tag {
+    font-size: 3dvh;
+  }
+  .card {
+    height: 47dvh;
+  }
+  .details {
+    bottom: 18%;
+  }
+  .details p {
+    display: none;
+  }
+  .details h2 {
+    font-size: 5.4dvh;
+  }
+  .details strong {
+    font-size: 2.15dvh;
+  }
+  .special {
+    font-size: 2.7dvh;
+  }
+  .pick {
+    height: 13%;
+    font-size: 3.15dvh;
   }
   .select .options {
-    font-size: 2vw;
-  }
-  .select .fighter {
-    height: max(49dvh, 180px);
+    font-size: 2.95dvh;
   }
 }
 
@@ -1379,5 +1506,180 @@ button.option:hover {
   }
   .row button {
     font-size: 0.92em;
+  }
+}
+
+.modelButton {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 0.48em;
+  right: 0.48em;
+  border-radius: 50%;
+  background: #081636c9;
+  border: 1px solid #c0daff9c;
+  font-size: max(13px, calc(1.32 * var(--u)));
+  width: 1.97em;
+  aspect-ratio: 1;
+  box-shadow: 0 2px 5px #0105184f;
+}
+.modelButton:hover,
+.modelButton.nav {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: #0d254c;
+}
+.modelButton .icon {
+  font-size: 1.08em;
+}
+.showcase {
+  --accent: #a8294a;
+  width: min(84vw, 132dvh);
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  position: relative;
+  border: 2px solid #598aca;
+  border-radius: 1em;
+  overflow: hidden;
+  background: #081634;
+  box-shadow: 0 0.75em 3em #010719b0;
+}
+.showcase.krampus {
+  --accent: #732d9c;
+}
+.showcase.bunny {
+  --accent: #157260;
+}
+.showcase.frost {
+  --accent: #1365aa;
+}
+.showcase > .round {
+  position: absolute;
+  top: 0.75em;
+  right: 0.75em;
+  font-size: 1.16em;
+  height: 2.2em;
+}
+.turntable {
+  position: relative;
+  min-height: min(74dvh, 49vw);
+  background: radial-gradient(ellipse at 48% 50%, var(--accent), #162c54 65%, #081936 99%);
+}
+#inspect {
+  position: absolute;
+  inset: 0 0 9%;
+  cursor: grab;
+  touch-action: none;
+}
+#inspect:active {
+  cursor: grabbing;
+}
+.turntable:has(.zoom[aria-pressed='true']) #inspect {
+  mask-image: linear-gradient(black 81%, transparent);
+}
+#inspect canvas {
+  display: block;
+}
+.turntable nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  position: absolute;
+  bottom: 3%;
+  left: 0;
+  right: 0;
+}
+.turntable nav button {
+  font-size: 1em;
+  height: 2.55em;
+}
+.zoom {
+  padding: 0 1.15em;
+  color: var(--gold);
+  background: #0a1e42;
+  border: 1px solid #669bd6;
+  border-radius: 2em;
+  font: 800 1em var(--type);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.zoom .icon {
+  margin-right: 0.5em;
+}
+.zoom:hover {
+  border-color: var(--gold);
+}
+.bio {
+  position: relative;
+}
+.bio .portrait {
+  position: absolute;
+  mask-image: linear-gradient(black 43%, transparent 90%);
+}
+.moveList {
+  padding: 57% 8% 8%;
+  position: relative;
+  text-shadow: 0 2px 5px #06091c;
+  font-size: max(13px, calc(1.23 * var(--ui)));
+}
+.moveList h1 {
+  text-align: left;
+  font-size: 3em;
+}
+.moveList strong {
+  font: 800 1.05em var(--type);
+  color: var(--ice);
+  text-transform: uppercase;
+  letter-spacing: 0.075em;
+}
+.moveList h3 {
+  text-align: left;
+  font-size: 1.38em;
+  color: var(--gold);
+  margin: 0.78em 0 0.32em;
+}
+.moveList h3 .icon {
+  vertical-align: baseline;
+  font-size: 0.78em;
+  margin-right: 0.18em;
+}
+.moveList p {
+  color: #dcecff;
+}
+@media (max-aspect-ratio: 1/1) {
+  .showcase {
+    width: min(92vw, 54dvh);
+    grid-template-columns: 1fr;
+  }
+  .turntable {
+    min-height: 52dvh;
+  }
+  .bio {
+    overflow: hidden;
+  }
+  .bio .portrait {
+    width: 46%;
+    mask-image: linear-gradient(to right, #000 10%, transparent 95%), linear-gradient(#000 55%, transparent);
+    mask-composite: intersect;
+  }
+  .moveList {
+    padding: 4% 4% 5% 30%;
+    font-size: max(12px, 1.6dvh);
+  }
+  .moveList h1 {
+    font-size: 2.25em;
+  }
+  .moveList h3 {
+    margin-top: 0.56em;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .moveList {
+    font-size: 2.8dvh;
+    padding-top: 54%;
+  }
+  .turntable nav button {
+    font-size: 3dvh;
   }
 }

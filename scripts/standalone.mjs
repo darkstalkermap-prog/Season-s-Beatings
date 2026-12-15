@@ -31,7 +31,8 @@ async function inline(file, mime) {
     .replaceAll('../' + file, './' + file)
     .replaceAll('./' + file, 'data:' + mime + ';base64,' + content.toString('base64'))
 }
-for (const image of ['clash', 'logo', 'roster']) await inline('art/' + image + '.webp', 'image/webp')
+for (const image of ['clash', 'logo', 'roster', 'rivals'])
+  await inline('art/' + image + '.webp', 'image/webp')
 await inline('flake.svg', 'image/svg+xml')
 for (const name of ['three', 'barlow', 'bangers', 'barlow-condensed']) {
   const file = 'licenses/' + name + '.txt'

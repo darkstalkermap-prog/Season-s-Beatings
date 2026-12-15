@@ -4,20 +4,38 @@
 
 **Every holiday has a score to settle.** A Slop Game Studios browser fighting game.
 
-This is the Phase One prototype. Santa Claus and Krampus face off in Santa’s Workshop. Play against the CPU or a local rival using a keyboard, mouse and up to two standard gamepads. No accounts or services are required.
+**v0.3.0** adds Easter Bunny, Jack Frost and Krampus’s Dungeon. Pick any two different fighters and play against the CPU or a local rival. Share a keyboard and mouse or connect up to two standard gamepads. No account required.
 
-[![Santa and Krampus on the new two-tier workshop stage](docs/workshop.jpg)](https://darkstalkermap-prog.github.io/Season-s-Beatings/)
+[![Easter Bunny and Jack Frost facing off in Krampus’s Dungeon](docs/dungeon.jpg)](https://darkstalkermap-prog.github.io/Season-s-Beatings/)
 
 ## Play
 
 Open the standalone release file `Seasons-Beatings.html` in a browser with WebGL 2 enabled. If your device restricts local HTML, use the hosted build instead. For development, follow the instructions below.
 
 1. Choose **Play** for a CPU opponent or **Local Versus** for two players on the same device. The studio name opens credits.
-2. Select the P1 portrait. The other fighter goes to P2 or the CPU. Click **Lives** to cycle through one to five and **CPU** to change difficulty. Press **Fight!**
-3. Build damage, then launch the other fighter past the stage boundaries. Each ring-out takes a life. You can still steer, jump and recover after leaving the platform. The last fighter standing wins.
-4. After the match, rematch, switch fighters or return to the menu. Press Esc or Start in a fight to pause. Losing focus automatically pauses live play.
+2. Select a portrait for **P1**. Use **CPU** or **P2** beneath a portrait to pick your rival. Choosing a fighter already on the other side swaps the two.
+3. Select **Santa’s Workshop** or **Krampus’s Dungeon**, set one to five lives and choose the CPU difficulty in solo play. Press **Fight!**
+4. Build up your rival’s damage, then launch them past the arena boundaries. A ring-out costs one life. Steer back, double jump and use rising recovery to get back on stage. Last fighter standing wins.
+5. Esc or Start pauses a fight. Losing focus also pauses play. After the match, rematch, change fighters or return to the menu.
 
-The workshop has a wide deck and four ledges. Jump onto the red and gold outer ledges or double jump to reach the blue inner ledges. Hold down while falling to pass through. Under **Settings → Camera**, choose **Follow fighters** (default) for a closer view or **Full stage** to keep the whole deck in view.
+[Santa’s Workshop](docs/workshop.jpg) has four ledges in two tiers. In the dungeon, fight for the high central ledge above two lower platforms. Hold down while falling to pass through. Under **Settings → Camera**, choose **Follow fighters** (default) for a closer view or **Full stage** to keep the whole deck in view.
+
+## Fighters
+
+| Fighter | Play style | Ultimate |
+| --- | --- | --- |
+| Santa Claus | Resist knockback, earn bonus energy on blocks and heavy hits, and lob explosive presents. | North Pole Express charges across the deck. |
+| Krampus | Close the gap with Infernal Charge, grab from farther away and chain hits for bonus energy. | Chains of Punishment strikes nearby rivals. |
+| Easter Bunny | Keep moving to build speed. Jump high and toss explosive eggs, but watch out for knockback. | Eggpocalypse launches five eggs in a volley. |
+| Jack Frost | Fire straight ice shards and slow your rival with repeated ice hits. | Absolute Zero unleashes a chilling burst around Jack. |
+
+### See the models up close
+
+Open the **cube icon** on any fighter card. Drag the fighter or use left and right to turn the model, then choose **Close-up** to compare it with the portrait. Press Esc or B / ○ to return to your picks.
+
+| [Easter Bunny](docs/bunny.jpg) | [Jack Frost](docs/frost.jpg) |
+| --- | --- |
+| [![Easter Bunny holding a painted egg beside his portrait](docs/bunny.jpg)](docs/bunny.jpg) | [![Jack Frost casting an ice spell beside his portrait](docs/frost.jpg)](docs/frost.jpg) |
 
 ## Controls
 
@@ -43,8 +61,6 @@ Open **How to Play** to adjust controls. Settings persist when browser storage i
 - **Controller** shows the first pad’s live inputs. Press a button to connect. Choose Xbox or PlayStation labels, adjust the stick dead zone or select **Shoulder jump** to swap jump and ultimate. Both bumpers together also trigger an ultimate on either layout.
 - In **Local Versus** one pad defaults to P2. Change its assignment under Controller. Two pads map to P1 and P2 in browser order. Solo always uses the first pad. Touch controls on supported devices are for P1.
 - Use directions to navigate menus, Enter or A / × to select, Esc or B / ○ to return, and Start / Options for the main action.
-
-Santa resists knockback and gains bonus energy for blocking and heavy hits. His present explodes on contact or landing. Use North Pole Express to sweep across the stage. Krampus moves faster, grabs farther and gains bonus energy for consecutive hits. Infernal Charge closes gaps. Chains of Punishment strikes around him. Spot the windup and dodge to evade an ultimate. Holding guard alone will not stop it or a grab.
 
 ## Development
 

@@ -307,16 +307,16 @@ function platforms(stage: Batch, glow: Batch) {
       width = right - left
     const high = y > 4,
       trim = high ? 0x95e8ff : gold
-    stage.box(iron, x, y - 0.33, -0.97, width - 0.22, 0.2, 1.54)
-    stage.box(high ? 0x194682 : 0xa33139, x, y - 0.255, -0.97, width - 0.07, 0.21, 1.56)
-    stage.box(trim, x, y - 0.33, -0.97, width - 0.01, 0.097, 1.62)
-    stage.box(0x8abbe3, x, y - 0.17, -0.97, width + 0.05, 0.13, 1.66)
-    stage.box(snow, x, y - 0.068, -0.97, width + 0.07, 0.136, 1.67)
+    stage.box(iron, x, y - 0.33, -1.5, width - 0.22, 0.2, 1.54)
+    stage.box(high ? 0x194682 : 0xa33139, x, y - 0.255, -1.5, width - 0.07, 0.21, 1.56)
+    stage.box(trim, x, y - 0.33, -1.5, width - 0.01, 0.097, 1.62)
+    stage.box(0x8abbe3, x, y - 0.17, -1.5, width + 0.05, 0.13, 1.66)
+    stage.box(snow, x, y - 0.068, -1.5, width + 0.07, 0.136, 1.67)
     const count = Math.max(1, Math.round(width * 2))
     for (let i = 0; i < count; i++) {
       const px = left + (width * (i + 0.5)) / count
-      stage.ball(snow, px, y - 0.094, -0.16, 0.286, 0.09, 0.129)
-      bulb(stage, glow, px, y - 0.335, -0.143, 0.052, high ? 0x66edff : 0xffca56)
+      stage.ball(snow, px, y - 0.094, -0.69, 0.286, 0.09, 0.129)
+      bulb(stage, glow, px, y - 0.335, -0.673, 0.052, high ? 0x66edff : 0xffca56)
     }
     for (const side of [left + 0.17, right - 0.17]) stage.disc(trim, side, y - 0.281, -0.13, 0.129, 0.145)
   }

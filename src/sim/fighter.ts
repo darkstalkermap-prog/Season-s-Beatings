@@ -1,6 +1,6 @@
 import type { Action, Fighter, FighterId, Input, SoundName } from '../types'
-import { DODGE, FIGHTERS, GRAVITY, HZ, MAX_FALL, STAGE, isAttack, landingY } from './rules'
-import type { Attack } from './rules'
+import { DODGE, FIGHTERS, FROSTBITE, GRAVITY, HZ, MAX_FALL, SPRING, STAGE, isAttack, landingY } from './rules'
+import type { Attack, Stage } from './rules'
 
 export type Emit = (type: SoundName, player: number, x?: number, y?: number) => void
 
@@ -27,6 +27,12 @@ export class Brawler implements Fighter {
   stocks: number
   energy = 0
   invulnerable = 0
+  momentum = 0
+  slow = 0
+  frostImmune = 0
+
+  private chill = 0
+  private readonly layout: Stage
 
   doubleJump = true
   recovery = true
@@ -48,7 +54,8 @@ export class Brawler implements Fighter {
   private down = false
   private jumping = false
 
-  constructor(id: FighterId, index: number, stocks: number) {
+  constructor(id: FighterId, index: number, stocks: number, layout: Stage = STAGE) {
+    this.layout = layout
     this.id = id
     this.index = index
     this.facing = index === 0 ? 1 : -1
@@ -94,12 +101,22 @@ export class Brawler implements Fighter {
     return move && this.frame >= move.startup && this.frame < move.startup + move.active
   }
 
+  // Two clean ice hits slow the opponent once. A storm skips the first hit
+  // requirement but still respects the resistance window.
+  frostbite(storm: boolean) {
+    if (this.slow || this.frostImmune) return
+    if (this.chill || storm) {
+      this.slow = FROSTBITE.slow
+      this.chill = 0
+    } else this.chill = FROSTBITE.window
+  }
+
   private launch(vy: number) {
     this.coyote = 0
     this.grounded = false
     // Double jumps and recoveries from the upper tier should not self-KO.
     // Launches from attacks still have enough headroom to cross the ceiling.
-    const room = Math.max(0, STAGE.blast.ceiling - this.y - 0.8)
+    const room = Math.max(0, this.layout.blast.ceiling - this.y - 0.8)
     this.vy = Math.min(vy, Math.sqrt(2 * GRAVITY * room))
     this.buffer.jump = 0
   }
@@ -114,7 +131,7 @@ export class Brawler implements Fighter {
       this.vx = 0
     }
     if (action === 'recovery') {
-      this.launch(17.3)
+      this.launch(FIGHTERS[this.id].passive === 'momentum' ? 19.4 : 17.3)
       this.recovery = false
       this.vx = this.facing * 7.5
     }
@@ -168,6 +185,9 @@ export class Brawler implements Fighter {
   advance(emit: Emit) {
     if (this.held) return
     if (this.invulnerable) this.invulnerable--
+    if (this.chill) this.chill--
+    if (this.frostImmune) this.frostImmune--
+    if (this.slow && --this.slow === 0) this.frostImmune = FROSTBITE.immunity
     if (this.drop) this.drop--
     if (this.coyote) this.coyote--
     if (this.dodgeWait) this.dodgeWait--
@@ -177,6 +197,7 @@ export class Brawler implements Fighter {
         this.x = this.index === 0 ? -1.4 : 1.4
         this.y = 4.5
         this.facing = this.index === 0 ? 1 : -1
+        this.momentum = this.slow = this.chill = this.frostImmune = 0
         this.damage = this.spawnDamage
         this.spawnDamage = 0
         this.invulnerable = 90
@@ -195,6 +216,11 @@ export class Brawler implements Fighter {
 
   private moveBody(emit: Emit) {
     const stats = FIGHTERS[this.id]
+    if (stats.passive === 'momentum') {
+      const running =
+        this.steer && (this.action === 'run' || this.action === 'jump' || this.action === 'fall')
+      this.momentum = Math.max(0, Math.min(1, this.momentum + (running ? 1 : -3) / SPRING.frames))
+    }
     const move = this.move
     const charge = move?.kind === 'charge'
     const rushing = charge && this.active && (!this.connected || this.action === 'ultimate')
@@ -214,19 +240,20 @@ export class Brawler implements Fighter {
     } else if (move && this.action !== 'recovery') {
       this.vx = approach(this.vx, 0, this.grounded ? 26 : 8)
     } else {
-      this.vx = approach(this.vx, this.steer * stats.run, this.grounded ? 80 : this.steer ? 34 : 18)
+      const speed = stats.run * (1 + this.momentum * SPRING.bonus) * (this.slow ? FROSTBITE.speed : 1)
+      this.vx = approach(this.vx, this.steer * speed, this.grounded ? 80 : this.steer ? 34 : 18)
     }
-    const safe = Math.abs(this.x) <= STAGE.edge && this.y >= 0
+    const safe = Math.abs(this.x) <= this.layout.edge && this.y >= 0
     this.x += this.vx / HZ
-    if (safe && (charge || this.action === 'dodge') && Math.abs(this.x) > STAGE.edge - 0.1) {
-      this.x = Math.sign(this.x) * (STAGE.edge - 0.1)
+    if (safe && (charge || this.action === 'dodge') && Math.abs(this.x) > this.layout.edge - 0.1) {
+      this.x = Math.sign(this.x) * (this.layout.edge - 0.1)
       this.vx = 0
     }
     if (sliding || rushing || this.action === 'ultimate') this.vy = 0
     else this.vy = Math.max(this.vy - GRAVITY / HZ, -MAX_FALL)
     const nextY = this.y + this.vy / HZ
     const skipPlatforms = this.drop > 0 || (this.down && !this.grounded && this.action !== 'hurt')
-    const land = landingY(this.x, this.y, nextY, skipPlatforms)
+    const land = landingY(this.x, this.y, nextY, skipPlatforms, this.layout)
     // Pull up over a near miss when steering into the ledge, outside hitstun.
     const ledge =
       this.action !== 'hurt' &&
@@ -234,10 +261,10 @@ export class Brawler implements Fighter {
       this.y < 0 &&
       this.y > -1.1 &&
       this.vy < 0 &&
-      Math.abs(this.x) <= STAGE.edge + 0.22
+      Math.abs(this.x) <= this.layout.edge + 0.22
     if (land !== null || ledge) {
       if (!this.grounded && this.vy < -4) emit('land', this.index, this.x, land ?? 0)
-      if (ledge) this.x = Math.sign(this.x) * Math.min(Math.abs(this.x), STAGE.edge - 0.1)
+      if (ledge) this.x = Math.sign(this.x) * Math.min(Math.abs(this.x), this.layout.edge - 0.1)
       this.y = land ?? 0
       this.vy = 0
       this.grounded = true

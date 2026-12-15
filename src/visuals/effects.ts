@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { DODGE, FIGHTERS, isAttack, STAGE } from '../sim/rules'
-import type { Fighter, GameState, MatchEvent } from '../types'
+import { DODGE, FIGHTERS, isAttack, PROJECTILE_CAPACITY, STAGES, VOLLEY, type Move } from '../sim/rules'
+import type { Fighter, FighterId, GameState, MatchEvent } from '../types'
 import { WorkshopMesh } from './workshopMesh'
 
 const { PI, cos, sin, min, max, abs } = Math
@@ -10,7 +10,11 @@ const white = 0xfffeee,
   ice = 0x70eaff,
   ember = 0xff5125
 const gold = 0xffc434,
-  cherry = 0xff1036
+  cherry = 0xff1036,
+  mint = 0x52ffd1,
+  rose = 0xff4398,
+  glacier = 0x2d82ff
+const accent: Record<FighterId, number> = { santa: amber, krampus: ember, bunny: mint, frost: ice }
 const clamp = (t: number) => min(1, max(0, t))
 
 function makeGift() {
@@ -29,6 +33,45 @@ function makeGift() {
   }
   box.ball(0xffff9b, 0, 0.27, 0.033, 0.073)
   return box.mesh()
+}
+
+// Bake the wavy rings into the shell so the decoration follows the tumbling egg.
+function makeEgg(shell: number, stripe: number) {
+  const geo = new T.SphereGeometry(1, 20, 20)
+  const pos = geo.attributes.position
+  const rgb = new T.BufferAttribute(new Float32Array(pos.count * 3), 3)
+  const tint = new T.Color()
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i)
+    const v = y + 0.115 * (1 - y * y) * cos(5 * Math.atan2(x, z))
+    const r = (0.297 - 0.043 * v) * Math.sqrt(max(0, 1 - v * v) / max(1e-6, 1 - y * y))
+    pos.setXYZ(i, x * r, v * 0.39, z * r)
+    const band = abs(y)
+    tint.setHex(band < 0.18 ? stripe : band < 0.36 ? white : band < 0.5 ? gold : shell)
+    const spec = max(0, -0.42 * x + 0.62 * y + 0.66 * z)
+    tint.multiplyScalar(0.49 + 0.58 * spec).addScalar(0.6 * spec ** 18)
+    rgb.setXYZ(i, tint.r, tint.g, tint.b)
+  }
+  geo.setAttribute('color', rgb)
+  return new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true }))
+}
+
+function makeShard() {
+  const geo = new T.OctahedronGeometry(1)
+  const { position, normal } = geo.attributes
+  const rgb = new T.BufferAttribute(new Float32Array(position.count * 3), 3)
+  const tint = new T.Color()
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i)
+    position.setXYZ(i, x > 0 ? 0.65 : x < 0 ? -0.46 : -0.19, position.getY(i) * 0.25, position.getZ(i) * 0.25)
+    tint.setHex(x > 0 ? white : x < 0 ? glacier : normal.getY(i) > 0 ? ice : 0x318dff)
+    tint.multiplyScalar(normal.getZ(i) > 0 ? 1.2 : 0.64)
+    rgb.setXYZ(i, tint.r, tint.g, tint.b)
+  }
+  geo.setAttribute('color', rgb)
+  return new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true }))
 }
 
 function makeSleigh() {
@@ -211,7 +254,12 @@ type Puff = {
 export class Effects {
   readonly root = new T.Group()
   private strokes = new Strokes()
-  private gifts: T.Mesh[] = []
+  // Only one mesh per simulation slot. Swap shared geometries as slots are reused.
+  private shapes = { present: makeGift(), egg: makeEgg(rose, mint), shard: makeShard() }
+  private festivalEgg = makeEgg(0x18ed9e, 0xc563ff)
+  private projectiles: T.Mesh[] = Array.from({ length: PROJECTILE_CAPACITY }, () =>
+    this.shapes.present.clone(),
+  )
   private sleighs = [makeSleigh()]
   private chains = [makeChains()]
   private next = 0
@@ -228,11 +276,9 @@ export class Effects {
   }))
 
   constructor() {
-    const gift = makeGift()
-    this.gifts = [gift, gift.clone(), gift.clone(), gift.clone()]
     this.sleighs.push(this.sleighs[0].clone())
     this.chains.push(this.chains[0].clone())
-    this.root.add(this.strokes.mesh, ...this.gifts, ...this.sleighs, ...this.chains)
+    this.root.add(this.strokes.mesh, ...this.projectiles, ...this.sleighs, ...this.chains)
     this.reset()
   }
 
@@ -301,7 +347,7 @@ export class Effects {
       case 'ready':
       case 'respawn':
       case 'ultimate':
-        tint = type === 'respawn' ? ice : actor.id === 'santa' ? amber : ember
+        tint = type === 'respawn' ? ice : accent[actor.id]
         this.spawn('pulse', x, y, 1.43, tint, 0.37)
         for (let i = 0; i < 12; i++) {
           this.spawn(
@@ -317,26 +363,30 @@ export class Effects {
         }
         return
       case 'explode':
-        power = 1.45
-        count = 24
+        tint = accent[actor.id]
+        power = actor.id === 'frost' ? 1.05 : 1.45
+        count = actor.id === 'santa' ? 24 : 18
         break
-      case 'ko':
+      case 'ko': {
+        const stage = STAGES[state.stage]
         power = 2.44
         count = 32
-        tint = actor.id === 'santa' ? ice : ember
+        tint = actor.id === 'santa' ? ice : accent[actor.id]
         // Keep the knock-out starburst visible inside the camera's margins.
-        x = Math.sign(x) * min(abs(x), STAGE.edge + 2)
-        y = min(STAGE.blast.ceiling - 2.6, max(STAGE.blast.floor + 2.4, y))
+        x = Math.sign(x) * min(abs(x), stage.edge + 2)
+        y = min(stage.blast.ceiling - 2.6, max(stage.blast.floor + 2.4, y))
         break
+      }
       default:
         return
     }
     this.spawn('pulse', x, y, 1.09 * power, tint, 0.26)
     this.spawn('glint', x, y, 1.12 * power, white, 0.17)
+    const flash = actor.id === 'frost' ? glacier : actor.id === 'bunny' ? rose : cherry
     for (let i = 0; i < count; i++) {
       const theta = (TAU * (i + Math.random() * 0.8)) / count
       const speed = (3.2 + Math.random() * 6.3) * power
-      const color = type === 'explode' && i % 2 ? cherry : i % 3 ? tint : white
+      const color = type === 'explode' && i % 2 ? flash : i % 3 ? tint : white
       this.spawn(
         i % 4 ? 'spark' : 'glint',
         x,
@@ -355,15 +405,90 @@ export class Effects {
     this.strokes.streak(x, y, 1.24, size * 0.81, -0.1 * size, size * 0.105, color, alpha)
   }
 
+  private snowflake(x: number, y: number, z: number, r: number, angle: number, fade: number) {
+    for (let i = 0; i < 6; i++) {
+      const a = angle + (i * PI) / 3
+      const dx = r * cos(a),
+        dy = r * sin(a)
+      this.strokes.streak(x + dx * 0.49, y + dy * 0.49, z, dx * 0.51, dy * 0.51, r * 0.07, ice, fade)
+      for (let side = -1; side <= 1; side += 2) {
+        const sx = 0.12 * dx - side * 0.13 * dy,
+          sy = 0.12 * dy + side * 0.13 * dx
+        this.strokes.streak(x + dx * 0.54 + sx, y + dy * 0.54 + sy, z, sx, sy, r * 0.045, white, fade)
+      }
+    }
+  }
+
+  private status(f: Fighter, time: number, reduced: boolean) {
+    if (f.action === 'ko') return
+    const { x, y } = f
+    if (f.slow) {
+      // Orbit the boots so the impaired movement stays legible during attacks.
+      const fade = min(1, f.slow / 10)
+      this.strokes.arc(x, y + 0.14, 0.72, 0.89, 0.32, ice, 0.87 * fade, 0, TAU, 0.19)
+      for (let i = 0; i < 3; i++) {
+        const a = (reduced ? 0.45 : time * 4) + (i * TAU) / 3
+        this.snowflake(x + 0.85 * cos(a), y + 0.42 + 0.21 * sin(a), 0.93 * sin(a), 0.19, a, fade)
+      }
+    } else if (f.momentum > 0.1 && abs(f.vx) > 1) {
+      const dir = Math.sign(f.vx)
+      for (let i = 0; i < (reduced ? 1 : 5); i++) {
+        const phase = (time * 3 + i / 5) % 1
+        const length = (0.25 + phase) * f.momentum
+        this.strokes.streak(
+          x - dir * (0.65 + length),
+          y + 0.18 + 0.13 * i,
+          -0.19,
+          dir * length,
+          0.04,
+          0.066,
+          i % 2 ? gold : mint,
+          f.momentum * (1 - phase),
+        )
+      }
+    }
+  }
+
+  private frostBurst(f: Fighter, move: Move, active: number, weight: number, reduced: boolean) {
+    const { x, frame } = f
+    const y = f.y + 1
+    const storm = f.action === 'ultimate'
+    const radius = move.reach
+    const s = this.strokes
+    // The boundary is visible from startup. All crystals and wind stay inside it.
+    const wind = min(1, frame / move.startup)
+    const intensity = (0.28 + 0.72 * wind) * weight
+    s.arc(x, y, -0.55, radius, active < 0 ? 0.12 : 0.45, ice, intensity)
+    const angle = reduced ? 0 : 0.031 * frame
+    if (storm)
+      this.snowflake(x, y, -0.75, radius * (active < 0 ? 0.22 + 0.39 * wind : 0.95), angle, intensity)
+    if (active < 0) return
+    const reach = radius * min(1, (active + 1) / 4)
+    s.arc(x, y, -0.58, reach, reach * 0.78, glacier, 0.51 * weight)
+    s.arc(x, y, -0.5, reach, 0.1, white, weight)
+    if (reduced) return
+    for (let i = 0; i < 12; i++) {
+      const a = angle + (i * TAU) / 12
+      const dx = cos(a) * reach,
+        dy = sin(a) * reach
+      s.streak(x + dx * 0.78, y + dy * 0.78, -0.6, dx * 0.22, dy * 0.22, 0.13, i % 2 ? white : ice, weight)
+      if (!storm) continue
+      const r = reach * (0.8 + 0.16 * sin(i * 3.7))
+      s.arc(x, y, -0.45, r, 0.15, ice, 0.82 * weight, a + angle, 0.56, 1, true)
+      this.snowflake(x + r * cos(a + angle), y + r * sin(a + angle), -0.4, 0.24, a * 3, weight)
+    }
+  }
+
   private fighter(f: Fighter, index: number, time: number, reduced: boolean) {
     const { action, frame, facing, x } = f
     const y = f.y + 1
     const s = this.strokes
     const santa = f.id === 'santa'
-    const glow = santa ? amber : ember
+    const glow = accent[f.id]
     const sleigh = this.sleighs[index]
     const chains = this.chains[index]
     sleigh.visible = chains.visible = false
+    this.status(f, time, reduced)
     if (action === 'block') {
       // Rim-lit bubble with an asymmetric glint on the defending side.
       const radius = 1.43 + 0.025 * sin(time * 6)
@@ -396,6 +521,7 @@ export class Effects {
     const weight = 1 - clamp(end / 6)
     const forward = facing > 0 ? 0 : PI
     if (move.kind === 'burst') {
+      if (f.id === 'frost') return this.frostBurst(f, move, active, weight, reduced)
       const radius = move.reach
       const wind = frame / move.startup
       // The thin telegraph is the full damage radius, even with reduced VFX.
@@ -415,8 +541,23 @@ export class Effects {
       }
       return
     }
-    if (move.kind === 'present') {
-      if (active < 0) this.glint(x + 0.76 * facing, y + 0.22, (frame / move.startup) * 0.45, amber, 0.85)
+    if (move.kind === 'present' || move.kind === 'shard' || move.kind === 'egg') {
+      const volley = action === 'ultimate'
+      let power = active < 0 ? frame / move.startup : 0
+      if (volley && active >= 0) power = (1 - (active % VOLLEY.interval) / VOLLEY.interval) * weight
+      const hand = x + 0.79 * facing
+      if (power)
+        this.glint(hand, y + (move.kind === 'shard' ? 0.38 : 0.16), power * (volley ? 0.8 : 0.45), glow, 0.94)
+      if (volley && !reduced) {
+        // A spinning rosette pulses with each launch in the five-egg volley.
+        const spin = frame * 0.082
+        for (let i = 0; i < 8; i++) {
+          const a = spin + (i * TAU) / 8
+          const r = 1.2 + 0.25 * power
+          s.arc(x, y, -0.6, r, 0.23, i % 2 ? mint : rose, 0.92 * weight, a, 0.61, 1, true)
+          this.glint(x + r * cos(a), y + r * sin(a), 0.16, gold, weight)
+        }
+      }
       return
     }
     if (move.kind === 'charge') {
@@ -446,8 +587,17 @@ export class Effects {
     }
     if (action === 'recovery') {
       if (active >= 0) {
-        for (const side of [-1, 1]) {
+        for (let side = -1; side <= 1; side += 2) {
           s.arc(x, y, 0.44, 0.97, 0.16, glow, 0.87 * weight, side > 0 ? -1.46 : 2.02, 2.58, 1.65, true)
+        }
+        if (!reduced && (f.id === 'frost' || f.id === 'bunny')) {
+          for (let i = 0; i < 7; i++) {
+            const a = frame * 0.17 + (i * TAU) / 7
+            const u = x + 0.84 * sin(a),
+              v = y - 0.4 - i * 0.31
+            if (f.id === 'frost') this.snowflake(u, v, -0.6, 0.21, a, weight)
+            else s.streak(u, v, -0.6, 0.18 * cos(a), 0.32, 0.095, i % 2 ? rose : gold, weight)
+          }
         }
       }
       return
@@ -456,12 +606,13 @@ export class Effects {
     const phase = clamp((active + 2) / (move.active + 2))
     const heavy = action === 'heavy'
     const span = action === 'grab' ? 0.63 : heavy ? 1.64 : 1.13
-    const theta = forward + facing * span * (0.81 - 0.62 * phase)
+    const sweep = f.id === 'bunny' && heavy ? -facing * span : facing * span
+    const theta = forward + sweep * (0.81 - 0.62 * phase)
     const fade = clamp((active + 3) / 3) * weight
     const r = move.reach * (0.95 + 0.05 * phase)
     const width = heavy ? 0.39 : 0.242
-    s.arc(x, y, 0.62, r, width, glow, 0.92 * fade, theta, -facing * span, 0.79, true)
-    s.arc(x, y, 0.62, r, 0.066, white, fade, theta, -facing * span, 0.79, true)
+    s.arc(x, y, 0.62, r, width, glow, 0.92 * fade, theta, -sweep, 0.79, true)
+    s.arc(x, y, 0.62, r, 0.066, white, fade, theta, -sweep, 0.79, true)
     if (!reduced && heavy) {
       s.arc(
         x,
@@ -471,8 +622,8 @@ export class Effects {
         0.123,
         amber,
         0.77 * fade,
-        theta - facing * 0.25,
-        -facing * span,
+        theta - Math.sign(sweep) * 0.25,
+        -sweep,
         0.79,
         true,
       )
@@ -481,14 +632,22 @@ export class Effects {
 
   update(state: GameState, dt: number, time: number, reduced: boolean) {
     for (let i = 0; i < state.fighters.length; i++) this.fighter(state.fighters[i], i, time, reduced)
-    for (let i = 0; i < this.gifts.length; i++) {
+    for (let i = 0; i < this.projectiles.length; i++) {
       const p = state.projectiles[i]
-      const gift = this.gifts[i]
-      gift.visible = !!p?.active
-      if (!gift.visible) continue
+      const mesh = this.projectiles[i]
+      mesh.visible = !!p?.active
+      if (!mesh.visible) continue
       const direction = Math.sign(p.vx)
-      gift.position.set(p.x, p.y, 0.51)
-      gift.rotation.set(0.19, time * 3, -time * 7 * direction)
+      const shard = p.kind === 'shard'
+      const shape =
+        p.kind === 'egg' && p.action === 'ultimate' && i % 2 ? this.festivalEgg : this.shapes[p.kind]
+      mesh.geometry = shape.geometry
+      mesh.material = shape.material
+      mesh.position.set(p.x, p.y, 0.51)
+      if (shard) mesh.rotation.set(time * 5, 0, Math.atan2(p.vy, p.vx), 'ZXY')
+      else if (p.kind === 'egg')
+        mesh.rotation.set(0.12, time * 3 + i, -time * 5.6 * direction + i * 0.97, 'ZXY')
+      else mesh.rotation.set(0.19, time * 3, -time * 7 * direction, 'XYZ')
       if (!reduced) {
         this.strokes.streak(
           p.x - direction * 0.57,
@@ -497,10 +656,23 @@ export class Effects {
           direction * 0.86,
           p.vy * 0.072,
           0.123,
-          amber,
+          accent[state.fighters[p.owner].id],
           0.86,
         )
-        this.glint(p.x - direction * 0.42, p.y + 0.24 * sin(18 * time), 0.19, white, 0.96)
+        if (shard) {
+          for (let side = -1; side <= 1; side += 2)
+            this.strokes.streak(
+              p.x - direction * 0.72,
+              p.y + side * 0.12,
+              0.35,
+              direction * 0.64,
+              -side * 0.08,
+              0.038,
+              white,
+              0.87,
+            )
+        }
+        this.glint(p.x - direction * 0.42, p.y + 0.24 * sin(18 * time + i), 0.19, white, 0.96)
       }
     }
     for (let i = 0; i < this.pool.length; i++) {
