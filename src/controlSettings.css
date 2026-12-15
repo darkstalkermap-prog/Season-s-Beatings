@@ -1,0 +1,327 @@
+.menuLinks {
+  width: calc(var(--ui) * 26.2);
+  display: flex;
+  gap: calc(0.85 * var(--ui));
+}
+.home .menu .menuLinks .banner {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(var(--ui) * 1.68);
+  min-height: 2.38em;
+}
+.menuLinks .banner > span > .icon:first-child {
+  position: static;
+  margin-right: 0.38em;
+}
+.menuLinks .i-arrow {
+  display: none;
+}
+.settingsControls {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.95em;
+  font-size: 1em;
+  color: #071734;
+  background: linear-gradient(165deg, #ffef9c, #ffca24 72%, #fea61d);
+  border-radius: 0.65em;
+  padding: 0.8em 1.05em;
+  box-shadow:
+    inset 0 1px #fffcac,
+    0 0.2em #9d4c19;
+}
+.settingsControls:hover,
+.confirmSwap:hover {
+  filter: brightness(1.12);
+}
+.settingsControls .icon:first-child {
+  font-size: 2.55em;
+}
+.settingsControls span {
+  text-align: left;
+  flex: 1;
+  font-size: 0.93em;
+}
+.settingsControls strong {
+  display: block;
+  font: var(--display);
+  font-size: 1.95em;
+  text-transform: uppercase;
+  margin-bottom: 0.14em;
+}
+.settings h3 {
+  color: var(--ice);
+  text-transform: uppercase;
+  font: 800 1.1em var(--type);
+  text-align: left;
+  margin: 0.9em 0 0.25em;
+  letter-spacing: 0.08em;
+}
+.settings .option {
+  padding: 0.45em 0.25em;
+}
+.settings [role='switch'] b {
+  min-width: 3.3em;
+  background: #102e54;
+  text-align: center;
+  padding: 0.1em;
+  border-radius: 0.4em;
+  font-size: 0.9em;
+}
+.settings [aria-checked='true'] b {
+  color: var(--navy);
+  background: var(--ice);
+}
+.lobbyControl button {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.guide .layoutNote {
+  font-size: 0.95em;
+  color: #c4dbff;
+}
+.guide .onlineTip,
+.padNote {
+  color: var(--ice);
+  margin-top: 0.75em;
+  font-size: 0.94em;
+}
+.guide .option {
+  padding: 0.6em 0.1em;
+}
+.guide .option + h3 {
+  margin-top: 0.8em;
+}
+.guide h3 {
+  margin-bottom: 0.39em;
+}
+.playerTabs {
+  margin-top: 0;
+}
+.padGuide .row button {
+  font: 800 1em var(--type);
+  color: #ffe179;
+}
+.padGuide .row {
+  min-height: 2.22em;
+}
+.padGuide .row strong {
+  color: #c8e2ff;
+}
+.padGuide .option {
+  padding: 0.47em 0.1em;
+}
+.padGuide .switches {
+  margin-top: 0.5em;
+}
+.padGuide .playerTabs {
+  margin-top: 0;
+}
+.padGuide .controller {
+  height: 8em;
+}
+.guide .row button {
+  transition: background 0.13s;
+}
+.guide .row button:hover {
+  background: #3464a6;
+}
+[data-view='help'] .panel,
+[data-view='settings'] .panel {
+  animation: none;
+}
+.keyCapture {
+  display: grid;
+  gap: 0.8em;
+  justify-items: center;
+  text-align: center;
+  padding: 1.3em 0;
+}
+.keyCapture kbd {
+  min-width: 2.4em;
+  padding: 0.45em;
+  border: 2px solid #ffd941;
+  background: linear-gradient(160deg, #34558a, #102858);
+  color: var(--gold);
+  border-radius: 0.42em;
+  box-shadow: 0 0.1em #ae6e20;
+  font: 800 2.3em var(--type);
+  margin-bottom: 0.5em;
+}
+.confirmSwap {
+  font: var(--display);
+  font-size: 1.6em;
+  padding: 0.45em 1.4em;
+  text-transform: uppercase;
+  background: linear-gradient(#ffe882, #ffaf19);
+  box-shadow: 0 0.14em #a45213;
+  color: #251b32;
+  border-radius: 0.3em;
+}
+.panel:has(.keyCapture),
+.panel:has(.chooseControl) {
+  max-width: 34rem;
+}
+.panel:has(.keyCapture) h1,
+.panel:has(.chooseControl) h1 {
+  text-align: left;
+  font-size: 2rem;
+}
+.chooseControl p {
+  color: #cde2ff;
+}
+.controlGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5em;
+  margin: 1em 0;
+}
+.controlGrid button {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(#254679, #163462);
+  border: 1px solid #4971a7;
+  padding: 0.75em;
+  border-radius: 0.45em;
+  text-align: left;
+}
+.controlGrid button:hover,
+.controlGrid [aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.controlGrid button span {
+  color: var(--ice);
+  font-size: 0.9em;
+}
+.controlGrid button .icon {
+  color: var(--gold);
+}
+.controlGrid b {
+  font: 800 1.14em/1.1 var(--type);
+  text-transform: uppercase;
+}
+.padGrid button {
+  justify-content: flex-start;
+  gap: 0.65em;
+}
+.padGrid b {
+  color: #14284d;
+  background: #bedfff;
+  padding: 0.25em;
+  min-width: 2em;
+  text-align: center;
+  border-radius: 0.4em;
+}
+.padGrid [aria-pressed='true'] b {
+  background: var(--gold);
+}
+.padGrid button .icon {
+  margin-left: auto;
+}
+@media (max-width: 740px) {
+  .tabs button span {
+    display: none;
+  }
+  .tabs .icon {
+    margin-right: 0.22em;
+  }
+  .controlGrid:not(.padGrid) {
+    grid-template-columns: 1fr;
+  }
+  .guide .alias {
+    overflow-wrap: anywhere;
+  }
+  .guide .row button {
+    min-height: 2.36em;
+  }
+  .guide.padGuide .row {
+    min-height: 2.62em;
+  }
+  .guide.padGuide .row button {
+    min-height: 2.2em;
+  }
+  .padGrid button {
+    gap: 0.33em;
+    padding: 0.5em;
+  }
+  .padGrid button .icon {
+    display: none;
+  }
+  .guide .row button {
+    white-space: normal;
+  }
+}
+@media (max-width: 430px) {
+  .tabs {
+    gap: 0.25em;
+  }
+  .tabs .icon {
+    display: none;
+  }
+  .tabs button {
+    padding: 0.75em 0.15em;
+    font-size: 1.06em;
+  }
+  .panelFoot {
+    flex-wrap: wrap;
+  }
+  .panelFoot button {
+    padding: 0.5em 0;
+  }
+  .lobbyControl {
+    flex-wrap: wrap;
+  }
+  .settingsControls {
+    padding: 0.75em;
+  }
+  .settingsControls .icon:first-child {
+    font-size: 2em;
+  }
+}
+@media (max-height: 630px) and (min-width: 741px) {
+  [data-view='help'] .veil,
+  [data-view='settings'] .veil {
+    padding: 0.55em;
+  }
+  [data-view='help'] .panel,
+  [data-view='settings'] .panel {
+    padding: 0.75em 1.1em;
+  }
+  .panel:has(.settings) h1,
+  .panel:has(.guide) h1 {
+    font-size: 2.15rem;
+  }
+  .settings h3 {
+    margin: 0.5em 0 0.18em;
+  }
+  .settings .option {
+    padding: 0.32em 0.25em;
+  }
+  .settingsControls {
+    padding: 0.6em 0.9em;
+  }
+  .guide {
+    font-size: 0.92em;
+  }
+  .guide .row {
+    padding: 0.12em 0;
+  }
+  .guide.padGuide .row {
+    min-height: 2.08em;
+  }
+  .guide p {
+    margin-bottom: 0.6em;
+  }
+  .guide.padGuide .controller {
+    height: 6.5em;
+  }
+  .guide .switches {
+    margin-bottom: 0.5em;
+  }
+  .guide .option {
+    padding: 0.42em 0.1em;
+  }
+}

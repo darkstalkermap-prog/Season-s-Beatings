@@ -1,47 +1,18 @@
 import type { Input } from './types'
-import { icon } from './icons'
+import { touchPads } from './touchSettings'
 
-// The on-screen controls supplement P1. Multiple pointer IDs let a player
-// steer and attack, or hold jump and special together for recovery.
-const layout: (keyof Input)[] = [
-  'block',
-  'dodge',
-  'ultimate',
-  'left',
-  'down',
-  'right',
-  'grab',
-  'heavy',
-  'special',
-  'light',
-  'jump',
-]
-const labels: Record<keyof Input, string> = {
-  left: icon('back'),
-  right: icon('back'),
-  down: icon('up'),
-  jump: 'Jump',
-  light: 'Light',
-  heavy: 'Heavy',
-  special: 'Skill',
-  block: 'Block',
-  dodge: 'Dodge',
-  grab: 'Grab',
-  ultimate: 'Ult',
-}
-
+// Touch supplements the local keyboard and controller. The online guest
+// sends this same combined input to P2.
 export class Touch {
   private pressed = new Map<number, keyof Input>()
   private tapped = new Set<keyof Input>()
 
-  attach(host: HTMLElement) {
-    const root = document.createElement('div')
-    root.className = 'touch'
-    const keys = layout.map(
-      (key) => `<button aria-label="${key}" data-touch="${key}">${labels[key]}</button>`,
-    )
-    root.innerHTML = '<div>' + keys.slice(0, 6).join('') + '</div><div>' + keys.slice(6).join('') + '</div>'
-    host.append(root)
+  attach(host: HTMLElement, seat = 0) {
+    this.pressed.clear()
+    this.tapped.clear()
+    host.insertAdjacentHTML('beforeend', touchPads())
+    const root = host.lastElementChild as HTMLElement
+    root.dataset.seat = String(seat)
     root.addEventListener('pointerdown', (e) => {
       const button = (e.target as Element).closest('button')
       if (!button) return
@@ -52,10 +23,17 @@ export class Touch {
       this.tapped.add(action)
       button.classList.add('pressed')
     })
-    root.addEventListener('lostpointercapture', (e) => {
+    const release = (e: PointerEvent) => {
+      const key = this.pressed.get(e.pointerId)
+      if (!key) return
       this.pressed.delete(e.pointerId)
-      ;(e.target as HTMLElement).classList.remove('pressed')
-    })
+      if (![...this.pressed.values()].includes(key)) {
+        root.querySelector(`[data-touch="${key}"]`)?.classList.remove('pressed')
+      }
+    }
+    root.addEventListener('pointerup', release)
+    root.addEventListener('pointercancel', release)
+    root.addEventListener('lostpointercapture', release)
     root.addEventListener('contextmenu', (e) => e.preventDefault())
   }
 

@@ -4,7 +4,7 @@
 
 **Every holiday has a score to settle.** A Slop Game Studios browser fighting game.
 
-**v0.4.0** adds private online matches for two friends on separate devices. Play any of four fighters in Santa’s Workshop or Krampus’s Dungeon. Solo and shared-device play still work offline. No account required.
+**v0.5.0** adds **Settings → Controls** for keyboard, mouse, gamepad and touch. Play any of four fighters in Santa’s Workshop or Krampus’s Dungeon. Solo and shared-device play still work offline. No account required.
 
 [![The host and guest choosing their fighters in a private lobby](docs/online.jpg)](https://darkstalkermap-prog.github.io/Season-s-Beatings/)
 
@@ -67,13 +67,16 @@ Open the **cube icon** on any fighter card. Drag the fighter or use left and rig
 | Ultimate at full energy | R | Num 0 | LB | L1 |
 | Rising recovery | W + K or Space + E | ↑ + Num 5 | A + Y | × + △ |
 
-Open **How to Play** to adjust controls. Settings persist when browser storage is available.
+Open **Settings → Controls** from the title screen or choose **Controls** after pausing with Esc or Start. You can also edit bindings from How to Play, fighter selection or a private lobby. Opening Controls in the lobby clears your ready vote. Changes save automatically in this browser when storage is available. Each online player uses their own P1 settings.
 
-- Under **PC controls**, select a key and press its replacement. Esc cancels. Both players need distinct keys. Assigning Space or E elsewhere removes that shortcut. Changing presets resets both players’ bindings.
+[![The controller tab with per-player layouts and a live button monitor](docs/controls.jpg)](docs/controls.jpg)
+
+- Under **Keyboard & mouse**, select a key and press its replacement. Esc cancels. If a key is taken, choose **Swap keys** or press a different key. Assigning Space or E elsewhere removes that shortcut. Set either mouse button to jump, perform an attack or defensive action, or turn it off. Changing layouts resets both keymaps and the mouse buttons.
 - **No numpad** keeps P1’s PC controls. P2 uses arrows and H, Y, U, I, O, P, N in place of Num 4, 5, 6, 7, 8, 9, 0.
 - **Classic** restores U for block, I for dodge, O for grab and Space for ultimate. It disables the extra keyboard and mouse shortcuts. Previous saved bindings load under Classic.
-- **Controller** shows the first pad’s live inputs. Press a button to connect. Choose Xbox or PlayStation labels, adjust the stick dead zone or select **Shoulder jump** to swap jump and ultimate. Both bumpers together also trigger an ultimate on either layout.
-- In **Local Versus** one pad defaults to P2. Change its assignment under Controller. Two pads map to P1 and P2 in browser order. Solo always uses the first pad. Touch controls on supported devices are for P1.
+- Under **Controller**, choose P1 or P2, select an action and press a face button, bumper or trigger to swap assignments. The on-screen diagram shows live input. You can change labels, adjust the stick dead zone or choose a preset. **Shoulder jump** swaps jump and ultimate. Both bumpers together also trigger an ultimate on the presets. A custom layout disables the combo.
+- In **Local Versus** one pad defaults to P2. Change its assignment under Controller. Two pads map to P1 and P2 in browser order. Solo and online always use the first pad.
+- Under **Touch**, preview button size, opacity and which hand controls movement. Touch controls your own fighter online or P1 on a shared device. Each tab has a reset option.
 - Use directions to navigate menus, Enter or A / × to select, Esc or B / ○ to return, and Start / Options for the main action.
 
 ## Development

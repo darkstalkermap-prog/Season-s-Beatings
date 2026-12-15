@@ -1,5 +1,6 @@
 // Hand-drawn on a 24px grid. All icons inherit the control's foreground colour.
 const shapes = {
+  touch: '<path d="M6 11V5a3 3 0 0 1 6 0v4l6 1q4 1 3 5l-2 7H9l-7-8q-1-4 2-3l3 3M12 9v3m3-2v3m3-2v3"/>',
   globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2q-9 10 0 20 9-10 0-20Z"/>',
   copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H3V3h13v2"/>',
   cube: '<path d="M12 1 22 6.5V17.5L12 23 2 17.5V6.5ZM2 6.5 12 12 22 6.5M12 12v11"/>',

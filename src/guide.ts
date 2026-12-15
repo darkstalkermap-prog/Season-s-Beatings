@@ -2,6 +2,7 @@ import { Controls, keyLabel } from './input'
 import type { Input } from './types'
 import { icon } from './icons'
 import { prefs } from './preferences'
+import { touchGuide } from './touchSettings'
 
 type Key = keyof Input
 const keys: [Key, string][] = [
@@ -17,6 +18,10 @@ const keys: [Key, string][] = [
   ['grab', 'Grab & throw'],
   ['ultimate', 'Ultimate'],
 ]
+export const remappable = keys.filter(([key]) => !['left', 'right', 'down'].includes(key))
+export function actionName(key: Key | null) {
+  return key ? keys.find(([id]) => id === key)![1] : 'Off'
+}
 export function padStyle(controls: Controls, index = 0) {
   return prefs.labels === 'auto' ? controls.padStyle(index) : prefs.labels
 }
@@ -30,18 +35,15 @@ export function device(controls: Controls, local: boolean, player: number) {
 function toggle(action: string, label: string, active: boolean) {
   return `<button data-action="${action}" aria-pressed="${active}">${label}</button>`
 }
-function keyboard(c: Controls) {
+function keyboard(c: Controls, tutorial: boolean) {
   const bind = (p: number, key: Key, label: string) =>
     `<button data-action="bind" data-player="${p}" data-key="${key}" aria-label="Rebind P${p + 1} ${label}">${keyLabel(c.key(p, key))}</button>`
   const layouts = { pc: 'PC + mouse', compact: 'No numpad', classic: 'Classic' }
-  const notes = {
-    pc: 'Use the left mouse button for light attacks and the right for heavy. You can also play entirely on the keyboard.',
-    compact: 'Share a laptop keyboard. P1 uses the left side and mouse. P2 uses the arrow keys and letters.',
-    classic: 'The original layout uses WASD, JKL and UIO. Press Space for your ultimate.',
-  }
+  const mouse = (side: 0 | 2) => `<button class="option" data-action="mouse${side}">
+    ${side === 0 ? 'Left' : 'Right'} click<b>${actionName(c.mouseAction(side))} ${icon('arrow')}</b></button>`
   return `<div class="guide">
     <div>
-      <div class="row"><b>Action</b><b>P1</b><b>P1 alt</b><b>P2</b></div>
+      <div class="row"><b>Action</b><b>P1</b><b>Extra P1</b><b>P2</b></div>
       ${keys
         .map(
           ([key, label]) => `<div class="row"><span>${label}</span>${bind(0, key, label)}
@@ -54,16 +56,23 @@ function keyboard(c: Controls) {
       <div class="switches">${Object.entries(layouts)
         .map(([key, label]) => toggle(key, label, c.layout() === key))
         .join('')}</div>
-      <p>${notes[c.layout()]}</p>
-      <h3>Recover</h3>
-      <p>Jump twice, then hold jump and press special for an extra lift. Steer back toward the deck.</p>
+      <p class="layoutNote">Changing layouts resets keys for both players and P1’s mouse buttons.</p>
+      <h3>Mouse · P1</h3>
+      ${mouse(0)}${mouse(2)}
+      ${
+        tutorial
+          ? `<h3>Get back on stage</h3>
+      <p>Double jump, then hold jump and press special for an extra lift.</p>
       <h3>Break their guard</h3>
-      <p>Grab a blocking rival. Trade hits, block or dodge to fill your gold ultimate meter.</p>
-      <p>Press <b>Esc</b> to pause.</p>
+      <p>Grab a blocking rival. Fill your gold meter to use your ultimate.</p>`
+          : `<h3>Shared keyboard</h3>
+      <p>Both players need distinct keys. Choose an occupied key to swap two actions.</p>
+      <p class="onlineTip">${icon('globe')} Solo and online use P1 settings.</p>`
+      }
     </aside>
   </div>
-  <div class="panelFoot"><span>Select a key to rebind. Switching presets resets both players.</span>
-    <button class="link" data-action="reset">Reset keys</button></div>`
+  <div class="panelFoot"><span>Select a key or click action to change it. Esc cancels.</span>
+    <button class="link" data-action="reset">Reset keys &amp; mouse</button></div>`
 }
 
 // Standard mapping uses physical positions. Label style never changes button order.
@@ -105,18 +114,14 @@ function diagram(ps: boolean) {
   </svg>`
 }
 
-export function monitor(host: HTMLElement) {
+export function monitor(host: HTMLElement, player: number, controls: Controls) {
   const svg = host.querySelector('.controller')
   if (!svg) return
   const buttons = svg.querySelectorAll<SVGGElement>('[data-pad]')
   const sticks = svg.querySelectorAll<SVGCircleElement>('[data-stick]')
   return () => {
-    let pad: Gamepad | undefined
-    try {
-      pad = navigator.getGamepads().find((p) => p?.connected && p.mapping === 'standard') ?? undefined
-    } catch {
-      return
-    }
+    const pads = controls.connected()
+    const pad = pads[player] ?? pads[0]
     if (!pad) return
     for (const button of buttons) {
       const b = pad.buttons[Number(button.dataset.pad)]
@@ -129,48 +134,58 @@ export function monitor(host: HTMLElement) {
   }
 }
 
-function controller(c: Controls) {
-  const style = padStyle(c)
-  const pad = (key: Key) => c.padLabel(key, style)
+function controller(c: Controls, player: number) {
   const count = c.pads()
-  const status =
-    count === 0
-      ? 'Press a button to connect'
-      : count === 1
-        ? '1 controller connected'
-        : count + ' controllers connected'
+  const style = padStyle(c, count > 1 ? player : 0)
+  const pad = (key: Key) => c.padLabel(key, style, player)
+  const layout = c.padLayout(player)
+  const status = count ? `Controller ${count > 1 ? player + 1 : 1} connected` : 'Press a button to connect'
   return `<div class="guide padGuide">
     <div>
-      <div class="row"><b>Action</b><b>${style === 'ps' ? 'PlayStation' : 'Xbox'}</b></div>
+      <div class="row"><b>Action</b><b>${style === 'ps' ? 'PlayStation' : 'Xbox'} · P${player + 1}</b></div>
       <div class="row"><span>Move</span><strong>Stick / D-pad</strong></div>
       ${keys
         .slice(2)
-        .map(([key, label]) => `<div class="row"><span>${label}</span><strong>${pad(key)}</strong></div>`)
+        .map(
+          ([key, label]) => `<div class="row"><span>${label}</span>${
+            key === 'down'
+              ? `<strong>${pad(key)}</strong>`
+              : `<button data-action="padBind" data-pad-key="${key}" aria-label="Rebind P${player + 1} ${label}, currently ${pad(key)}">${pad(key)}</button>`
+          }
+        </div>`,
+        )
         .join('')}
       <div class="row"><span>Rising recovery</span><strong>${pad('jump')} + ${pad('special')}</strong></div>
       <div class="row"><span>Pause / resume</span><strong>${style === 'ps' ? 'Options' : 'Start'}</strong></div>
+      <div class="padNote">${layout === 'custom' ? 'Custom layout · Bumper combo off' : 'Both bumpers also activate your ultimate.'}</div>
     </div>
     <aside>
+      <div class="switches playerTabs" aria-label="Controller player">
+       ${toggle('padP1', 'P1 · Solo & online', player === 0)}${toggle('padP2', 'P2 · Local', player === 1)}
+      </div>
       ${diagram(style === 'ps')}
       <div class="detected">${status}</div>
       <div class="switches">
-       ${toggle('standard', 'Standard', c.padLayout() === 'standard')}
-       ${toggle('alternate', 'Shoulder jump', c.padLayout() === 'alternate')}
+       ${toggle('standard', 'Standard', layout === 'standard')}
+       ${toggle('alternate', 'Shoulder jump', layout === 'alternate')}
       </div>
       <button class="option" data-action="labels">Button labels<b>${{ auto: 'Auto', xbox: 'Xbox', ps: 'PlayStation' }[prefs.labels]} ${icon('arrow')}</b></button>
       <button class="option" data-action="assignment">One pad in Local Versus<b>P${c.singlePad() + 1} ${icon('arrow')}</b></button>
       <label class="option">Dead zone<input data-deadzone type="range" min="15" max="55" step="5" value="${Math.round(c.deadzone() * 100)}"><output>${Math.round(c.deadzone() * 100)}%</output></label>
     </aside>
     </div>
-    <div class="panelFoot"><span>In solo play, the first pad controls P1. With two pads, each player gets one.</span></div>`
+    <div class="panelFoot"><span>Choose a button to swap actions. Presets replace P${player + 1}’s mapping.</span>
+    <button class="link" data-action="resetPad">Reset P${player + 1} buttons</button></div>`
 }
 
-export function guide(c: Controls, pad: boolean) {
-  return `<nav class="switches tabs">
-    ${toggle('keysTab', icon('keyboard') + ' PC controls', !pad)}
-    ${toggle('padTab', icon('pad') + ' Controller', pad)}
+export type ControlTab = 'keysTab' | 'padTab' | 'touchTab'
+
+export function guide(c: Controls, tab: ControlTab, player: number, tutorial: boolean) {
+  return `<nav class="switches tabs" aria-label="Input device">
+    ${toggle('keysTab', icon('keyboard') + ' Keyboard<span> &amp; mouse</span>', tab === 'keysTab')}
+    ${toggle('padTab', icon('pad') + ' Controller', tab === 'padTab')}
+    ${toggle('touchTab', icon('touch') + ' Touch', tab === 'touchTab')}
     </nav>
-    <p class="intro">Build damage to launch your rival farther. Knock them out of the arena to take a life. Last fighter standing wins!</p>
-    ${matchMedia('(pointer:coarse)').matches ? '<p class="touchGuide">Touch controls are for P1. Use Skill for your special and Ult for your ultimate. P2 needs a controller or keyboard.</p>' : ''}
-    ${pad ? controller(c) : keyboard(c)}`
+    ${tutorial ? `<p class="intro">Build damage to launch your rival farther. Knock them out of the arena to take a life. Last fighter standing wins!</p>` : ''}
+    ${tab === 'touchTab' ? touchGuide() : tab === 'padTab' ? controller(c, player) : keyboard(c, tutorial)}`
 }

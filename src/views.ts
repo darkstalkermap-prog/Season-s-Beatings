@@ -2,15 +2,14 @@ import type { Room } from './online/room'
 import type { FighterId, Difficulty, StageId } from './types'
 import { STAGES } from './sim/rules'
 import { Controls } from './input'
-import { guide } from './guide'
 import { prefs, quality } from './preferences'
 import { icon, type Icon } from './icons'
 
 export function round(action: string, label: string, symbol: Icon) {
   return `<button class="round" data-action="${action}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`
 }
-function tools() {
-  return `<nav class="tools">${round('sound', prefs.muted ? 'Unmute' : 'Mute', prefs.muted ? 'mute' : 'audio')}${round('settings', 'Settings', 'settings')}${round('full', document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen', document.fullscreenElement ? 'exit' : 'full')}</nav>`
+function tools(home = false) {
+  return `<nav class="tools">${round('sound', prefs.muted ? 'Unmute' : 'Mute', prefs.muted ? 'mute' : 'audio')}${home ? '' : round('settings', 'Settings', 'settings')}${round('full', document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen', document.fullscreenElement ? 'exit' : 'full')}</nav>`
 }
 export function button(action: string, label: string, symbol: Icon, primary = false) {
   return `<button data-action="${action}" class="banner ${primary ? 'gold' : ''}"><span>${icon(symbol)}${label}${icon(primary ? 'double' : 'arrow')}</span></button>`
@@ -26,11 +25,11 @@ export function home() {
       ${button('solo', 'Play', 'swords', true)}
       ${button('local', 'Local Versus', 'people')}
       ${button('online', 'Online Versus', 'globe')}
-      ${button('help', 'How to Play', 'book')}
+      <div class="menuLinks">${button('help', 'How to play', 'book')}${button('settings', 'Settings', 'settings')}</div>
     </nav>
   </section>
   <button class="studio" data-action="credits" title="Credits">${icon('snow')} Slop Game Studios</button>
-  <div class="version">v0.4.0</div>${tools()}`
+  <div class="version">v0.5.0</div>${tools(true)}`
 }
 
 export const names: Record<FighterId, string> = {
@@ -145,7 +144,7 @@ export function select(
       <div class="cards">${roster.map(card).join('')}</div>
       <div class="options">${venues}${seat ? `<div>${icon('heart')} Lives ${stocks}</div>` : choice('stocks', 'Lives', String(stocks), 'heart')}</div>
       ${button('ready', ready ? 'Cancel ready' : 'Ready up', ready ? 'back' : 'check', true)}
-      <div class="hint" role="status">${hint} · ${seat ? 'Host sets rules' : 'You set the rules'} · Use P1 controls</div>
+      <div class="hint lobbyControl"><span role="status">${hint} · ${seat ? 'Host sets rules' : 'You set the rules'}</span><button class="link" data-action="help">P1 controls</button></div>
     </section><button class="back" data-action="leave">${icon('back')} Leave</button>${ping(room)}`
   }
   return `<section class="page select">
@@ -173,7 +172,7 @@ export function select(
             : controls.layout() === 'classic'
               ? 'Classic keyboard'
               : 'Keyboard + mouse'
-    } · View controls</button>
+    } · Adjust controls</button>
   </section>${back()}${tools()}`
 }
 
@@ -215,8 +214,8 @@ function panel(heading: string, contents: string) {
     <header><h1>${heading}</h1>${round('back', 'Close', 'close')}</header>
     ${contents}</section></div>`
 }
-export function help(controls: Controls, pad: boolean) {
-  return panel('How to play', guide(controls, pad))
+export function help(title: string, content: string) {
+  return panel(title, content)
 }
 export function settings() {
   function toggle(key: 'shake' | 'reduce' | 'contrast' | 'fps' | 'shadows', label: string) {
@@ -228,13 +227,15 @@ export function settings() {
   return panel(
     'Settings',
     `<div class="settings">
+    <button class="settingsControls" data-action="help">${icon('pad')}<span><strong>Controls</strong> Keyboard, mouse, controller &amp; touch</span>${icon('arrow')}</button>
+    <h3>Audio</h3>
     ${range('music', 'Music')}${range('effects', 'Sound effects')}
     <button class="option" data-action="sound">Master sound<b>${prefs.muted ? 'Muted' : 'On'}</b></button>
+    <h3>Display &amp; effects</h3>
     <button class="option" data-action="graphics">Resolution<b>${quality[prefs.graphics]} ${icon('arrow')}</b></button>
     <button class="option" data-action="wide">Camera<b>${prefs.wide ? 'Full stage' : 'Follow fighters'} ${icon('arrow')}</b></button>
     ${toggle('shadows', 'Contact shadows')}${toggle('shake', 'Screen shake')}
     ${toggle('reduce', 'Reduce effects')}${toggle('contrast', 'Alternate player colors')}${toggle('fps', 'Show frame rate')}
-    <button class="option" data-action="help">PC &amp; controller settings${icon('arrow')}</button>
   </div>`,
   )
 }
@@ -242,7 +243,7 @@ export function credits() {
   return panel(
     'Credits',
     `<div class="credits"><img src="./art/logo.webp" alt="Season’s Beatings">
-    ${tag('Slop Game Studios')}<p>Combat prototype · v0.4.0</p>
+    ${tag('Slop Game Studios')}<p>Combat prototype · v0.5.0</p>
     <p>Original 3D models, AI-assisted illustrations and procedural music featuring <i>Workshop Waltz</i>, <i>Midnight March</i> and <i>Cinder Canticle</i>.</p>
     <p>Built with <a href="./licenses/three.txt" target="_blank" rel="noopener">Three.js</a> and <a href="./licenses/peerjs.txt" target="_blank" rel="noopener">PeerJS</a>. Type by the <a href="./licenses/barlow.txt" target="_blank" rel="noopener">Barlow</a>, <a href="./licenses/barlow-condensed.txt" target="_blank" rel="noopener">Barlow Condensed</a> and <a href="./licenses/bangers.txt" target="_blank" rel="noopener">Bangers</a> projects.</p></div>`,
   )
@@ -253,11 +254,11 @@ export function ping(room: Room) {
 export function pause(arena: StageId, room?: Room) {
   if (room)
     return `<section class="veil"><div class="page pause">${heading('Paused', 'Private match · ' + arenas[arena])}
-    <nav class="menu">${button('resume', 'Resume', 'play', true)}${button('leave', 'Leave room', 'back')}</nav>
+    <nav class="menu">${button('resume', 'Resume', 'play', true)}${button('help', 'Controls', 'pad')}${button('leave', 'Leave room', 'back')}</nav>
     <p>Paused for both players</p></div>${ping(room)}</section>`
   return `<section class="veil"><div class="page pause">${heading('Paused', arenas[arena])}
     <nav class="menu">${button('resume', 'Resume', 'play', true)}${button('restart', 'Restart', 'replay')}
-    ${button('help', 'How to play', 'book')}${button('home', 'Main Menu', 'home')}</nav></div></section>${tools()}`
+    ${button('help', 'Controls', 'pad')}${button('home', 'Main Menu', 'home')}</nav></div></section>${tools()}`
 }
 export function result(winner: number, local: boolean, id: FighterId, room?: Room) {
   const title = room

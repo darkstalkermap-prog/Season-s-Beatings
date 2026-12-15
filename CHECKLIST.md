@@ -1,4 +1,4 @@
-# Development checklist · v0.4.0
+# Development checklist · v0.5.0
 
 ## Current playable build
 
@@ -9,8 +9,8 @@
 - [x] Private online 1v1, invite link and code, manual pairing, lobby, ready checks and shared pause
 - [x] Input prediction and bounded rollback, state checks, latency display, disconnect handling and bilateral rematch
 - [x] Seeded CPU at four difficulties and same-device two-player matches
-- [x] Three keyboard presets, rebinding, P1 mouse shortcuts and supplementary touch controls
-- [x] Two gamepad layouts, controller diagram, Xbox and PlayStation labels, adjustable dead zone and single-pad assignment
+- [x] Control settings in the main menu, pause and lobby with keyboard swaps, configurable mouse actions, and touch preview, size, opacity and mirroring
+- [x] Independent P1 and P2 controller mappings, two presets, live controller diagram, Xbox and PlayStation labels, adjustable dead zone and single-pad assignment
 - [x] Double jump, recovery special, ledge assistance, crouch, platform drop, guard, ground and air dodge
 - [x] Light, heavy, special, grab into throw, Festive Energy, four ultimates and fighter passives
 - [x] Damage-based knockback, stagger, ring-outs, lives, protected respawns and simultaneous final KO handling

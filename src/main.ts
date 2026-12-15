@@ -4,7 +4,8 @@ import { Pairing } from './online/pairing'
 import { Room } from './online/room'
 import * as views from './views'
 import { prefs, save } from './preferences'
-import { Controls, keyLabel } from './input'
+import { Controls } from './input'
+import { ControlSettings } from './controlSettings'
 import { Sound } from './audio'
 import { monitor } from './guide'
 import { Touch } from './touch'
@@ -13,7 +14,7 @@ import { Brawler } from './sim/fighter'
 import { Match } from './sim/match'
 import { HZ } from './sim/rules'
 import { snowfall } from './snow'
-import type { Difficulty, FighterId, Input, StageId } from './types'
+import type { Difficulty, FighterId, StageId } from './types'
 import type { Stage } from './visuals/scene'
 
 const ui = document.querySelector<HTMLElement>('#ui')!
@@ -43,8 +44,7 @@ const fighters: [FighterId, FighterId] = ['santa', 'krampus']
 let arena: StageId = 'workshop'
 let difficulty: Difficulty = 'normal'
 let stocks = 3
-let binding: HTMLButtonElement | null = null
-let padTab = false
+const editor = new ControlSettings(controls, render, notify)
 let usingPad = false
 let monitorPad: ReturnType<typeof monitor>
 let model: Brawler
@@ -72,8 +72,14 @@ const pairing = new Pairing(render, notify, (channel, seat) => {
       if (room !== session) return
       const phase = session.phase
       if (phase === 'handshake') return
+      // A friend's lobby changes must not interrupt a local edit. A shared
+      // resume always returns to the same round, including from the editor.
+      if (phase === 'lobby' && view === 'help') return
       if (phase === 'battle') {
-        if (view === 'paused') return resume()
+        if (view === 'paused' || stack.at(-1) === 'paused') {
+          stack = []
+          return resume()
+        }
         begin()
         return
       }
@@ -140,7 +146,7 @@ function page(target: View) {
     case 'credits':
       return views.credits()
     case 'help':
-      return views.help(controls, padTab)
+      return views.help(editor.title(), editor.html())
     case 'profile':
       return views.profile(model.id)
     case 'paused':
@@ -157,13 +163,13 @@ function render() {
   document.body.dataset.view = view
   document.body.classList.toggle('match', !!match)
   ui.innerHTML = page(view)
-  monitorPad = view === 'help' && padTab ? monitor(ui) : undefined
+  monitorPad = view === 'help' && editor.tab === 'padTab' ? monitor(ui, editor.player, controls) : undefined
   touch = undefined
   if (view === 'battle') {
     hud = new HUD(ui, match!, local, controls, room)
     if (matchMedia('(pointer:coarse)').matches) {
       touch = new Touch()
-      touch.attach(ui)
+      touch.attach(ui, room?.seat)
     }
   }
   if (view === 'profile') {
@@ -186,7 +192,6 @@ function render() {
 }
 
 function show(next: View) {
-  binding = null
   toast.textContent = ''
   view = next
   ui.scrollTop = 0
@@ -213,11 +218,9 @@ function pause() {
 }
 
 function back() {
-  if (binding) {
-    binding = null
-    toast.textContent = ''
-    render()
-    return
+  if (view === 'help') {
+    if (editor.cancel()) return
+    return show(stack.pop() ?? 'home')
   }
   if (view === 'profile') {
     show('select')
@@ -316,12 +319,8 @@ function dispatch(b: HTMLButtonElement) {
   if (loading || !b.dataset.action) return
   const act = b.dataset.action
   sound.unlock()
-  if (binding && act !== 'bind' && act !== 'back') {
-    binding.classList.remove('binding')
-    binding = null
-    toast.textContent = ''
-  }
   if (act !== 'sound') sound.play(act === 'back' ? 'back' : 'select')
+  if (view === 'help' && editor.click(b)) return
   if (view === 'online' && act !== 'back') return pairing.click(act, ui)
   if (room) {
     if (act === 'leave') return leaveRoom()
@@ -370,39 +369,12 @@ function dispatch(b: HTMLButtonElement) {
     case 'settings':
     case 'help':
     case 'credits':
-      if (act === 'help') padTab = usingPad
+      if (act === 'help') {
+        if (view === 'lobby' && room?.ready[room.seat]) room.toggleReady()
+        editor.open(view === 'home', usingPad)
+      }
       stack.push(view)
       return show(act)
-    case 'keysTab':
-    case 'padTab':
-      padTab = act === 'padTab'
-      return render()
-    case 'pc':
-    case 'classic':
-    case 'compact':
-      if (controls.layout() !== act) controls.setLayout(act)
-      return render()
-    case 'labels':
-      prefs.labels = prefs.labels === 'auto' ? 'xbox' : prefs.labels === 'xbox' ? 'ps' : 'auto'
-      break
-    case 'standard':
-    case 'alternate':
-      controls.setPadLayout(act)
-      return render()
-    case 'assignment':
-      controls.setSinglePad(1 - controls.singlePad())
-      return render()
-    case 'bind':
-      binding?.classList.remove('binding')
-      binding = b
-      b.classList.add('binding')
-      notify('Press a new key or Esc to cancel.')
-      return
-    case 'reset':
-      controls.reset()
-      render()
-      notify('Default controls restored.')
-      return
     case 'start':
     case 'restart':
       void start()
@@ -472,15 +444,15 @@ window.addEventListener('pointerdown', () => {
 // Mouse events are separate for each button (unlike pointerdown for chords).
 // Never treat a tap on a pause or touch button as a combat input.
 ui.addEventListener('mousedown', (e) => {
-  if (view !== 'battle' || controls.layout() === 'classic' || (e.target as Element).closest('button')) return
-  if (e.button === 0 || e.button === 2) {
+  if (view !== 'battle' || (e.target as Element).closest('button')) return
+  if ((e.button === 0 || e.button === 2) && controls.mouseAction(e.button)) {
     controls.mouse(e.button, true)
     e.preventDefault()
   }
 })
 window.addEventListener('mouseup', (e) => controls.mouse(e.button, false))
 ui.addEventListener('contextmenu', (e) => {
-  if (view === 'battle' && controls.layout() !== 'classic') e.preventDefault()
+  if (view === 'battle' && controls.mouseAction(2)) e.preventDefault()
 })
 window.addEventListener('pointermove', () => document.querySelector('.nav')?.classList.remove('nav'))
 window.addEventListener('fullscreenchange', () => {
@@ -503,13 +475,13 @@ document.addEventListener('visibilitychange', () => {
   sound.pause(document.hidden)
 })
 window.addEventListener('gamepadconnected', () => {
-  if (view === 'select' || (view === 'help' && padTab)) render()
+  if (view === 'select' || (view === 'help' && editor.tab === 'padTab')) render()
   if (view === 'battle') hud.updatePrompts(controls, local)
   notify('Controller connected')
 })
 window.addEventListener('gamepaddisconnected', () => {
   pause()
-  if (view === 'select' || (view === 'help' && padTab)) render()
+  if (view === 'select' || (view === 'help' && editor.tab === 'padTab')) render()
   notify('Controller disconnected')
 })
 
@@ -639,21 +611,7 @@ window.addEventListener(
     if (e.ctrlKey || e.altKey || e.metaKey) return
     usingPad = false
     sound.unlock()
-    if (binding) {
-      e.stopImmediatePropagation()
-      e.preventDefault()
-      if (e.code === 'Escape') back()
-      else if (controls.bind(Number(binding.dataset.player), binding.dataset.key as keyof Input, e.code)) {
-        binding.textContent = keyLabel(e.code)
-        for (const el of ui.querySelectorAll<HTMLElement>('[data-alias]')) {
-          el.textContent = controls.aliases(el.dataset.alias as keyof Input).join(' / ') || '–'
-        }
-        binding.classList.remove('binding')
-        binding = null
-        notify('Key saved.')
-      } else notify('That key is in use or unavailable. Choose another key.')
-      return
-    }
+    if (view === 'help' && editor.key(e)) return
     if (e.code === 'Escape') {
       e.preventDefault()
       if (!e.repeat && !loading) navigate('back')
@@ -757,7 +715,7 @@ function frame(now: number) {
   const dt = Math.min(0.1, rawDt)
   lastTime = now
   monitorPad?.()
-  const command = controls.menu()
+  const command = view === 'help' && editor.capturePad() ? null : controls.menu()
   if (command) {
     usingPad = true
     if (view === 'battle') {

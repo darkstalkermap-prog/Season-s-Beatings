@@ -768,8 +768,7 @@ header .tag {
   white-space: nowrap;
   font-size: 0.9em;
 }
-.row button:hover,
-.row button.binding {
+.row button:hover {
   border-color: var(--gold);
   color: var(--gold);
 }
@@ -1219,10 +1218,6 @@ button.option:hover {
       linear-gradient(90deg, #071836bf, transparent 62%);
   }
 }
-.touchGuide {
-  color: var(--gold);
-  margin-top: 0.6em;
-}
 .touch {
   position: fixed;
   inset: auto 0 max(2dvh, env(safe-area-inset-bottom)) 0;
@@ -1282,7 +1277,8 @@ button.option:hover {
   .status {
     bottom: 6%;
   }
-  .hud:has(.p1.charged) ~ .touch [data-touch='ultimate'] {
+  .hud:has(.p1.charged) ~ .touch[data-seat='0'] [data-touch='ultimate'],
+  .hud:has(.p2.charged) ~ .touch[data-seat='1'] [data-touch='ultimate'] {
     background: #ffdf76;
     color: #291622;
   }

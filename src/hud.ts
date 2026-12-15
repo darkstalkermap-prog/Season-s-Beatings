@@ -65,7 +65,7 @@ export class HUD {
       const label = keyLabel(keys.key(index, 'ultimate'))
       card.querySelector('.ready span')!.textContent = (this.room ? i !== this.room.seat : i === 1 && !local)
         ? 'ready'
-        : '· ' + label + (pad ? ' / ' + keys.padLabel('ultimate', pad) : '')
+        : '· ' + label + (pad ? ' / ' + keys.padLabel('ultimate', pad, index) : '')
     })
   }
 

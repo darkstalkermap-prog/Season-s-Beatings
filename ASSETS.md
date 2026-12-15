@@ -4,6 +4,7 @@
 
 | Files | Origin and intended use |
 | --- | --- |
+| `docs/controls.jpg` | In-game screenshot of the controller settings |
 | `docs/online.jpg` | In-game screenshot of the private fighter lobby |
 | `docs/workshop.jpg`, `docs/dungeon.jpg` | In-game screenshots of the workshop and dungeon for the repository overview |
 | `docs/bunny.jpg`, `docs/frost.jpg` | In-game close-ups of the two new fighters beside their portraits |

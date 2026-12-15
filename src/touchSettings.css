@@ -1,0 +1,149 @@
+/* The default size follows the game's orientation-specific HUD rules. */
+.touch[data-size='small'] {
+  --size: clamp(32px, min(5.15vw, 10.75dvh), 56px);
+}
+.touch[data-size='large'] {
+  --size: clamp(38px, min(7.05vw, 15.4dvh), 80px);
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .touch[data-size='small'] {
+    --size: min(11.8vw, 6.8dvh);
+  }
+  .touch[data-size='large'] {
+    --size: min(15.5vw, 9.25dvh);
+  }
+}
+.touch button:not(.pressed) {
+  opacity: var(--pad-opacity);
+}
+
+.touchOptions .option {
+  font-size: 1.1em;
+}
+.touchOptions .option b::after {
+  content: '';
+  display: inline-block;
+  width: 2.25em;
+  height: 1.2em;
+  vertical-align: middle;
+  margin-left: 0.65em;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+  background: radial-gradient(circle, currentColor 47%, transparent 52%) left center / 50% 100% no-repeat
+    #06142d;
+}
+.touchOptions .option[aria-checked='true'] b::after {
+  background-position: right center;
+}
+.touchOptions strong {
+  color: var(--ice);
+  white-space: nowrap;
+}
+.touchOptions p {
+  margin-bottom: 0;
+}
+.touchScreen {
+  container-type: inline-size;
+  position: relative;
+  width: min(100%, 23em);
+  aspect-ratio: 2.36;
+  margin: 0.6em 0 0.8em;
+  overflow: hidden;
+  border-radius: 1em;
+  border: 0.28em solid #030f2b;
+  box-shadow: 0 0 0 1px #789ecf;
+  background:
+    radial-gradient(circle at 69% 22%, #e3fbff 5%, #bbfbff36 5.5%, transparent 22%),
+    linear-gradient(153deg, transparent 15%, #57ffcf6b 29%, transparent 43%),
+    linear-gradient(#13245e, #4876ba 48%, #bfe8ff);
+}
+.touchScreen::before,
+.touchScreen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#d0ecff 40%, #5480bb 41%, #344a85);
+  clip-path: polygon(
+    0 58%,
+    12% 33%,
+    26% 57%,
+    44% 21%,
+    64% 66%,
+    77% 36%,
+    85% 49%,
+    100% 28%,
+    100% 100%,
+    0 100%
+  );
+}
+.touchScreen::after {
+  background: linear-gradient(#10315d, #062052);
+  clip-path: polygon(0 36%, 30% 66%, 47% 70%, 66% 60%, 79% 62%, 100% 43%, 100% 100%, 0 100%);
+}
+.touchDemo {
+  --key: 9.5cqw;
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  position: absolute;
+  inset: auto 3cqw 2.8cqw;
+  z-index: 1;
+  opacity: var(--pad-opacity);
+}
+.touchDemo[data-size='small'] {
+  --key: 7.8cqw;
+}
+.touchDemo[data-size='large'] {
+  --key: 11.2cqw;
+}
+.touchDemo > div {
+  display: grid;
+  grid-template-columns: repeat(3, var(--key));
+  gap: 1cqw;
+}
+.touchDemo span {
+  display: grid;
+  place-items: center;
+  height: var(--key);
+  font: 800 calc(0.275 * var(--key)) var(--type);
+  text-transform: uppercase;
+  color: white;
+  border: 1px solid #bbe8ffcc;
+  border-radius: 50%;
+  background: #09183ac9;
+}
+.touchDemo [data-demo='right'] .icon,
+.touchDemo [data-demo='down'] .icon {
+  transform: rotate(180deg);
+}
+.touchDemo .icon {
+  font-size: 1.55em;
+}
+.touchDemo [data-demo='jump'] {
+  grid-column: span 2;
+  border-radius: 2em;
+}
+.touchDemo [data-demo='ultimate'],
+.touchDemo [data-demo='special'] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+@media (min-width: 550px) and (max-width: 740px) {
+  .guide.touchOptions {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (orientation: landscape) and (max-height: 450px) {
+  .guide.touchOptions {
+    margin: 0.4em 0;
+    font-size: 0.93em;
+  }
+  .touchOptions .switches {
+    margin: 0.4em 0 0.7em;
+  }
+  .touchScreen {
+    aspect-ratio: 2.65;
+    margin: 0.45em 0 0.55em;
+  }
+}

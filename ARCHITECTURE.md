@@ -8,6 +8,7 @@ TypeScript keeps command, fighter and event contracts explicit. Vite bundles the
 | --- | --- |
 | `src/types.ts` | Public contracts, two-player input tuple, events and match state |
 | `src/main.ts` | View transitions, lazy stage loading, countdown, fixed-step loop, pause and results |
+| `src/controlSettings.ts`, `src/touchSettings.ts` | Per-device editors, live previews, conflict resolution and local reset |
 | `src/input.ts`, `src/touch.ts` | Keyboard, mouse, touch and controller sampling, presets, rebinding and tap buffering |
 | `src/online/pairing.ts`, `peer.ts`, `direct.ts` | Invite UI, PeerJS discovery, manual SDP codes and channel lifecycle |
 | `src/online/room.ts`, `rollback.ts` | Lobby, message validation, simulation checkpoints, rollback, pauses, results and rematches |
@@ -27,7 +28,7 @@ TypeScript keeps command, fighter and event contracts explicit. Vite bundles the
 
 `Controls.sample()` combines keyboard, mouse and standard gamepads into two inputs. Touch augments P1. Explicit bindings override PC shortcuts. A single pad goes to P1 in solo or the selected local slot, initially P2. Two pads follow browser order. Menu navigation uses fixed button positions even when the gameplay layout changes. Label choices only affect prompts.
 
-The `seasons-beatings.bindings.v2` entry stores both keymaps, presets, dead zone and single-pad assignment. Valid v1 keymaps load under Classic. Other preferences use `seasons-beatings.settings.v1`. Missing or invalid data falls back to defaults. Preferences and bindings stay on the device. Online peers exchange connection details, match settings, frame inputs and synchronization messages. Room codes are ephemeral.
+The `seasons-beatings.bindings.v2` entry stores two keymaps, mouse actions, independent controller maps, presets, dead zone and single-pad assignment. Legacy controller presets apply to both players. Touch size, opacity and handedness use `seasons-beatings.touch.v1`. Valid v1 keymaps load under Classic. Other preferences use `seasons-beatings.settings.v1`. Missing or invalid data falls back to defaults. Preferences and bindings stay on the device. Online peers exchange connection details, match settings, frame inputs and synchronization messages. Room codes are ephemeral.
 
 ### Timing and state
 

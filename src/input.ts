@@ -2,14 +2,20 @@ import type { Input } from './types'
 
 type Keymap = Record<keyof Input, string>
 type Bindings = [Keymap, Keymap]
+type CombatKey = Exclude<keyof Input, 'left' | 'right' | 'down'>
+type MouseMap = Record<0 | 2, CombatKey | null>
+type PadMap = Record<keyof Input, number>
 
 type Layout = 'pc' | 'classic' | 'compact'
-type PadLayout = 'standard' | 'alternate'
+type PadPreset = 'standard' | 'alternate'
+type PadLayout = PadPreset | 'custom'
 type PadStyle = 'xbox' | 'ps'
+type PadProfile = PadPreset | PadMap
 type Settings = {
   layout: Layout
   bindings: Bindings
-  padLayout: PadLayout
+  mouse: MouseMap
+  padLayouts: [PadProfile, PadProfile]
   deadzone: number
   singlePad: number
 }
@@ -68,10 +74,10 @@ const presets: Record<Layout, Bindings> = {
 const pcAliases: Partial<Keymap> = {
   jump: 'Space',
   special: 'KeyE',
-  light: 'Mouse0',
-  heavy: 'Mouse2',
 }
 const actions = Object.keys(classic[0]) as (keyof Input)[]
+const combat = actions.filter((key) => key !== 'left' && key !== 'right' && key !== 'down')
+const isCombat = (key: unknown): key is CombatKey => combat.includes(key as CombatKey)
 const labels: Record<string, string> = {
   ArrowUp: '↑',
   ArrowDown: '↓',
@@ -125,11 +131,42 @@ function freshBindings(layout: Layout): Bindings {
   return [{ ...p1 }, { ...p2 }]
 }
 
+function freshMouse(layout: Layout): MouseMap {
+  return layout === 'classic' ? { 0: null, 2: null } : { 0: 'light', 2: 'heavy' }
+}
+
+function loadMouse(value: MouseMap | undefined, layout: Layout): MouseMap {
+  if (
+    !value ||
+    (value[0] !== null && !isCombat(value[0])) ||
+    (value[2] !== null && !isCombat(value[2])) ||
+    (value[0] && value[0] === value[2])
+  )
+    return freshMouse(layout)
+  return { 0: value[0], 2: value[2] }
+}
+
+function loadPad(profile: PadProfile | undefined, fallback: PadPreset): PadProfile {
+  if (profile === 'standard' || profile === 'alternate') return profile
+  if (!profile || typeof profile !== 'object') return fallback
+  // Only the eight action buttons are customizable. Rebuild movement from defaults.
+  const buttons = { ...standard }
+  const seen = new Set<number>()
+  for (const key of combat) {
+    const n = profile[key]
+    if (!Number.isInteger(n) || n < 0 || n > 7 || seen.has(n)) return fallback
+    buttons[key] = n
+    seen.add(n)
+  }
+  return buttons
+}
+
 function load(host: Window): Settings {
   const defaults: Settings = {
     layout: 'pc',
     bindings: freshBindings('pc'),
-    padLayout: 'standard',
+    mouse: freshMouse('pc'),
+    padLayouts: ['standard', 'standard'],
     deadzone: 0.35,
     singlePad: 1,
   }
@@ -143,7 +180,7 @@ function load(host: Window): Settings {
             bindings: JSON.parse(host.localStorage.getItem('seasons-beatings.bindings.v1') ?? 'null'),
           }
         : JSON.parse(raw)
-    const { layout, bindings, padLayout, deadzone, singlePad } = saved
+    const { layout, bindings, padLayout, padLayouts, mouse, deadzone, singlePad } = saved
     if (layout !== 'pc' && layout !== 'classic' && layout !== 'compact') return defaults
     if (!Array.isArray(bindings) || bindings.length !== 2) return defaults
     const validated = freshBindings(layout)
@@ -156,10 +193,13 @@ function load(host: Window): Settings {
         validated[player][action] = code
       }
     }
+    // Older v2 saves shared one preset between both players.
+    const legacy = padLayout === 'alternate' ? 'alternate' : 'standard'
     return {
       layout,
       bindings: validated,
-      padLayout: padLayout === 'alternate' ? 'alternate' : 'standard',
+      mouse: loadMouse(mouse, layout),
+      padLayouts: [loadPad(padLayouts?.[0], legacy), loadPad(padLayouts?.[1], legacy)],
       deadzone:
         Number.isFinite(deadzone) && deadzone >= 0.15 && deadzone <= 0.55 ? deadzone : defaults.deadzone,
       singlePad: singlePad === 0 ? 0 : 1,
@@ -186,7 +226,7 @@ function mask(pad: Gamepad, deadzone: number): number {
   return result
 }
 
-const standard: Record<keyof Input, number> = {
+const standard: PadMap = {
   left: 14,
   right: 15,
   jump: 0,
@@ -220,7 +260,7 @@ type MenuCommand = keyof typeof menuButtons
 const commands = Object.keys(menuButtons) as MenuCommand[]
 const bumpers = (1 << 4) | (1 << 5)
 const combo = 1 << 16
-type PadState = { blocked: number; previous: number; tapped: number }
+type PadState = { blocked: number; previous: number; tapped: number; releasedCombo: number }
 
 export class Controls {
   private readonly held = new Set<string>()
@@ -228,7 +268,7 @@ export class Controls {
   private readonly padStates = new Map<number, PadState>()
   private menuHeld = 0
   private readonly settings: Settings
-  private shortcuts: Partial<Keymap> = {}
+  private shortcuts: Partial<Record<keyof Input, string[]>> = {}
 
   constructor(private readonly host: Window = window) {
     this.settings = load(host)
@@ -243,7 +283,7 @@ export class Controls {
     host.addEventListener('gamepaddisconnected', (event) => this.padStates.delete(event.gamepad.index))
   }
 
-  private connected(): Gamepad[] {
+  connected(): Gamepad[] {
     try {
       const pads = this.host.navigator.getGamepads()
       return pads.filter((pad): pad is Gamepad => !!pad?.connected && pad.mapping === 'standard')
@@ -264,17 +304,33 @@ export class Controls {
 
   private updateShortcuts(): void {
     this.shortcuts = {}
-    if (this.layout() === 'classic') return
     const assigned = new Set(this.settings.bindings.flatMap((map) => Object.values(map)))
     for (const action of actions) {
       const code = pcAliases[action]
-      if (code && !assigned.has(code)) this.shortcuts[action] = code
+      if (this.layout() !== 'classic' && code && !assigned.has(code)) this.shortcuts[action] = [code]
+    }
+    for (const button of [0, 2] as const) {
+      const action = this.settings.mouse[button]
+      if (action) (this.shortcuts[action] ??= []).push('Mouse' + button)
     }
   }
 
   aliases(action: keyof Input): string[] {
-    const code = this.shortcuts[action]
-    return code ? [keyLabel(code)] : []
+    return this.shortcuts[action]?.map(keyLabel) ?? []
+  }
+
+  mouseAction(button: 0 | 2): keyof Input | null {
+    return this.settings.mouse[button] ?? null
+  }
+
+  setMouseAction(button: 0 | 2, action: keyof Input | null): void {
+    if ((button !== 0 && button !== 2) || (action !== null && !isCombat(action))) return
+    const mouse = this.settings.mouse
+    const other = button === 0 ? 2 : 0
+    if (action && mouse[other] === action) mouse[other] = mouse[button]
+    mouse[button] = action
+    this.updateShortcuts()
+    this.save()
   }
 
   mouse(button: number, pressed: boolean): void {
@@ -286,13 +342,42 @@ export class Controls {
     } else this.held.delete(code)
   }
 
-  padLayout(): PadLayout {
-    return this.settings.padLayout
+  padLayout(player = 0): PadLayout {
+    const profile = this.settings.padLayouts[player] ?? 'standard'
+    return typeof profile === 'string' ? profile : 'custom'
   }
 
-  setPadLayout(layout: PadLayout): void {
-    this.settings.padLayout = layout
+  setPadLayout(name: PadPreset, player = 0): void {
+    if ((player !== 0 && player !== 1) || (name !== 'standard' && name !== 'alternate')) return
+    this.settings.padLayouts[player] = name
     this.save()
+  }
+
+  private padMap(player: number): PadMap {
+    const profile = this.settings.padLayouts[player] ?? 'standard'
+    return typeof profile === 'string' ? layouts[profile] : profile
+  }
+
+  padButton(action: keyof Input, player = 0): number {
+    return this.padMap(player)[action]
+  }
+
+  bindPad(player: number, action: keyof Input, button: number): boolean {
+    if (
+      (player !== 0 && player !== 1) ||
+      !isCombat(action) ||
+      !Number.isInteger(button) ||
+      button < 0 ||
+      button > 7
+    )
+      return false
+    const prior = this.padMap(player)
+    if (prior[action] === button) return true
+    const other = combat.find((key) => prior[key] === button)
+    if (!other) return false
+    this.settings.padLayouts[player] = { ...prior, [other]: prior[action], [action]: button }
+    this.save()
+    return true
   }
 
   deadzone(): number {
@@ -320,11 +405,11 @@ export class Controls {
     return /dual(shock|sense)|playstation|sony|054c|^wireless controller$/i.test(id) ? 'ps' : 'xbox'
   }
 
-  padLabel(action: keyof Input, style: PadStyle): string {
+  padLabel(action: keyof Input, style: PadStyle, player = 0): string {
     if (action === 'left') return '←'
     if (action === 'right') return '→'
     if (action === 'down') return '↓'
-    return padLabels[style][layouts[this.padLayout()][action]]
+    return padLabels[style][this.padButton(action, player)]
   }
 
   pads(): number {
@@ -338,30 +423,39 @@ export class Controls {
     // An A press used to confirm a menu must not also jump on the first tick.
     this.padStates.clear()
     for (const pad of this.connected()) {
-      this.padStates.set(pad.index, { blocked: mask(pad, this.deadzone()), previous: 0, tapped: 0 })
+      this.padStates.set(pad.index, {
+        blocked: mask(pad, this.deadzone()),
+        previous: 0,
+        tapped: 0,
+        releasedCombo: 0,
+      })
     }
   }
 
-  private read(pad?: Gamepad, consume = false): number {
+  private read(pad?: Gamepad, player?: 0 | 1): number {
     if (!pad) return 0
     let state = this.padStates.get(pad.index)
     if (!state) {
-      state = { blocked: 0, previous: 0, tapped: 0 }
+      state = { blocked: 0, previous: 0, tapped: 0, releasedCombo: 0 }
       this.padStates.set(pad.index, state)
     }
     const raw = mask(pad, this.deadzone())
     state.blocked &= raw
-    // Neither bumper should start a fresh action when the other is released.
-    if (state.previous & combo && (raw & bumpers) !== bumpers) state.blocked |= raw & bumpers
+    // The same controller can be P1 in solo and P2 in local. Preserve both raw
+    // bumper presses until the simulation samples the assigned player's profile.
     let current = raw & ~state.blocked
-    if ((current & bumpers) === bumpers) current = (current & ~bumpers) | combo
+    state.releasedCombo &= current
+    if (state.previous & combo && (current & bumpers) !== bumpers) state.releasedCombo = current & bumpers
+    if (!state.releasedCombo && (current & bumpers) === bumpers) current |= combo
     // The menu polls on render frames, which may run faster than combat ticks.
     state.tapped |= current & ~state.previous
     state.previous = current
-    if (!consume) return current
+    if (player === undefined) return current
     current |= state.tapped
     state.tapped = 0
-    return current & combo ? current & ~bumpers : current
+    if (this.padLayout(player) === 'custom') return current & ~combo
+    // Neither bumper should start a fresh action when the other is released.
+    return current & combo ? current & ~bumpers : current & ~state.releasedCombo
   }
 
   menu(): MenuCommand | null {
@@ -380,14 +474,15 @@ export class Controls {
   }
 
   private player(player: 0 | 1, pad?: Gamepad): Input {
-    const state = this.read(pad, true)
-    const buttons = layouts[this.padLayout()]
+    const state = this.read(pad, player)
+    const buttons = this.padMap(player)
     const map = this.settings.bindings[player]
     const input = {} as Input
     for (const action of actions) {
-      const alias = player === 0 && this.shortcuts[action]
+      const aliases = player === 0 && this.shortcuts[action]
       const onPad = !!(state & (1 << buttons[action]))
-      input[action] = onPad || this.pressed(map[action]) || (!!alias && this.pressed(alias))
+      input[action] = onPad || this.pressed(map[action])
+      if (aliases) for (const alias of aliases) input[action] ||= this.pressed(alias)
     }
     if (state & combo) input.ultimate = true
     // Conflicting directions across devices resolve to neutral.
@@ -409,10 +504,19 @@ export class Controls {
     return this.settings.bindings[player]?.[action] ?? ''
   }
 
-  bind(player: number, action: keyof Input, code: string): boolean {
+  owner(code: string): { player: number; action: keyof Input } | undefined {
+    for (const player of [0, 1] as const) {
+      const action = actions.find((key) => this.key(player, key) === code)
+      if (action) return { player, action }
+    }
+  }
+
+  bind(player: number, action: keyof Input, code: string, swap = false): boolean {
     if ((player !== 0 && player !== 1) || !actions.includes(action) || !allowed(code)) return false
     if (this.key(player, action) === code) return true
-    if (this.settings.bindings.some((map) => actions.some((name) => map[name] === code))) return false
+    const owner = this.owner(code)
+    if (owner && !swap) return false
+    if (owner) this.settings.bindings[owner.player][owner.action] = this.key(player, action)
     this.settings.bindings[player][action] = code
     this.updateShortcuts()
     this.save()
@@ -421,6 +525,7 @@ export class Controls {
 
   reset(): void {
     this.settings.bindings = freshBindings(this.layout())
+    this.settings.mouse = freshMouse(this.layout())
     this.updateShortcuts()
     this.save()
   }
