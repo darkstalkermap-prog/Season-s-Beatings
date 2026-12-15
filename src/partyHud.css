@@ -1,0 +1,241 @@
+/* The controlled card can belong to any of the eight online seats. */
+.hud:has(.touchSeat.charged) ~ .touch [data-touch='ultimate'] {
+  background: #ffdf76;
+  color: #291622;
+}
+.hud .ping ~ .fps {
+  left: 2.65vw;
+  top: calc(3% + max(37px, 3.15vw));
+}
+.partyHud .marker {
+  white-space: nowrap;
+  font-size: max(11px, min(1.1vw, 2dvh));
+}
+.partyHud .marker.self {
+  z-index: 1;
+  box-shadow: 0 0 0 1.5px white;
+}
+
+.partyHud .stockLine {
+  --half: 2;
+  position: absolute;
+  display: grid;
+  grid-template-columns: repeat(calc(var(--half) * 2), minmax(0, 1fr));
+  align-items: center;
+  gap: min(1.2vw, 2dvh);
+  left: 50%;
+  translate: -50% 0;
+  bottom: max(17px, 4dvh);
+  width: min(92vw, 150dvh);
+}
+.partyHud.seats8 .stockLine {
+  --half: 4;
+  gap: min(0.7vw, 1.1dvh);
+  width: min(97vw, 186dvh);
+}
+.partyHud.teams .stockLine {
+  grid-template-columns: repeat(var(--half), minmax(0, 1fr)) auto repeat(var(--half), minmax(0, 1fr));
+}
+.partyHud.teams .stockLine::before {
+  content: 'VS';
+  order: var(--half);
+  rotate: -7deg;
+  font:
+    400 calc(2.5 * var(--unit))/1 Bangers,
+    sans-serif;
+  color: var(--gold);
+  -webkit-text-stroke: 0.12em #09152e;
+  paint-order: stroke fill;
+  text-shadow: 0 0.11em #04071b;
+}
+
+/* Size each portrait and stat relative to its own seat. All variants keep
+   the same DOM and can switch between one and two rows on rotation. */
+.partyHud .stockLine .status {
+  position: relative;
+  inset: auto;
+  display: block;
+  container-type: inline-size;
+}
+.partyHud .status .stats {
+  margin-left: 15cqw;
+  width: 85cqw;
+  height: auto;
+  display: grid;
+  grid-template-areas: 'name name' 'damage lives' 'bar bar';
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 7.75cqw 15cqw 3.5cqw;
+  row-gap: 0.5cqw;
+  align-items: center;
+  border: max(1.5px, 0.91cqw) solid var(--player);
+  border-radius: 3.2cqw;
+  transform: skew(-6deg);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--player) 23%, #162a55), #081534 68%);
+  padding: 0.6cqw 3cqw 1.4cqw 18.5cqw;
+  text-align: left;
+}
+.partyHud .status .headshot {
+  position: absolute;
+  margin: 0;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  width: 32cqw;
+  height: 32cqw;
+  border-width: max(1.5px, 1.1cqw);
+  box-shadow: 0 0 0 0.85cqw #071337;
+}
+.partyHud .status .id {
+  grid-area: name;
+  font-size: 6.3cqw;
+  line-height: 1;
+  flex-direction: row;
+  min-width: 0;
+}
+.partyHud .id span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.partyHud .id strong {
+  font-size: 1.12em;
+}
+.partyHud .status .damage {
+  grid-area: damage;
+  position: static;
+  font-size: 15.75cqw;
+  transform-origin: left;
+}
+.partyHud .status .lives {
+  grid-area: lives;
+  position: static;
+  display: flex;
+  font-size: 5.3cqw;
+}
+.partyHud .status .energy {
+  grid-area: bar;
+  position: static;
+  height: 100%;
+  border-radius: 1cqw;
+}
+.partyHud .energy i {
+  transform-origin: left;
+}
+.partyHud .status .ready {
+  top: 108%;
+  left: -16cqw;
+  width: 100cqw;
+  font-size: 5.6cqw;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #04071b;
+  transform: skew(6deg);
+}
+.partyHud.seats8 .stats {
+  grid-template-rows: 10cqw 18.5cqw 4cqw;
+}
+.partyHud.seats8 .id {
+  font-size: 7.4cqw;
+}
+.partyHud.seats8 .damage {
+  font-size: 17.5cqw;
+}
+.partyHud.seats8 .lives {
+  font-size: 4.5cqw;
+}
+.partyHud.seats8 .ready {
+  font-size: 7.2cqw;
+}
+.partyHud .status.out {
+  opacity: 0.63;
+}
+.partyHud .out .headshot {
+  filter: grayscale(1);
+}
+.partyHud .out .energy i {
+  display: none;
+}
+.partyHud .out .damage > * {
+  display: none;
+}
+.partyHud .out .damage::before {
+  content: 'Out';
+  text-transform: uppercase;
+  color: #cfdbf0;
+}
+
+@container (max-width: 134px) {
+  .partyHud .stockLine .status .stats {
+    grid-template-areas: 'name lives' 'damage damage' 'bar bar';
+    grid-template-rows: 13cqw 20cqw 4cqw;
+  }
+  .partyHud .stockLine .status .id {
+    font-size: 10.75cqw;
+  }
+  .partyHud .status .id span {
+    display: none;
+  }
+  .partyHud .stockLine .status .damage {
+    font-size: 20.5cqw;
+  }
+  .partyHud .stockLine .status .lives {
+    font-size: 5.8cqw;
+  }
+  .partyHud .stockLine .status .ready {
+    font-size: 0;
+  }
+  .partyHud .ready .icon,
+  .partyHud .ready span {
+    font-size: 10px;
+  }
+}
+
+/* Keep all life cards clear of the touch pads. On narrow screens the
+   second team occupies its own row, matching the colors above the arena. */
+@media (orientation: portrait), (pointer: coarse) {
+  .hud.partyHud.seats8 .stockLine {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: max(4px, 1dvh) 0.72vw;
+  }
+  .partyHud.teams.seats8 .stockLine::before {
+    display: none;
+  }
+}
+@media (orientation: portrait) {
+  .hud.partyHud .stockLine {
+    top: 12dvh;
+    bottom: auto;
+    width: 96vw;
+  }
+}
+@media (orientation: portrait) and (pointer: fine) {
+  .hud.partyHud.seats8 .stockLine {
+    row-gap: max(17px, 3vw);
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .hud.partyHud .stockLine {
+    width: min(50vw, 103dvh);
+  }
+  .hud.partyHud.seats8 .stockLine {
+    width: min(50vw, 85dvh);
+    bottom: max(1.2dvh, env(safe-area-inset-bottom));
+  }
+}
+@media (pointer: coarse) {
+  .hud.partyHud .status .ready {
+    font-size: 0;
+    width: auto;
+    left: -14cqw;
+    top: 0;
+    background: #0c1f41;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--gold);
+  }
+  .hud.partyHud .status .ready .icon {
+    font-size: 10cqw;
+  }
+  .hud.partyHud .status .ready span,
+  .hud.partyHud .status .ready::after {
+    display: none;
+  }
+}

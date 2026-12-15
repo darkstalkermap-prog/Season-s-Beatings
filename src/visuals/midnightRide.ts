@@ -109,7 +109,7 @@ function head() {
   return m.bake()
 }
 
-function tail() {
+function makeTail() {
   const m = new Sculpt()
   for (let i = -1; i < 2; i++) {
     m.tuft(i === 0 ? light : mist, [
@@ -149,57 +149,54 @@ function limbs() {
   return { leg: leg.bake(), shin: shin.bake() }
 }
 
-/** Both seats share the same baked geometry, with independently posed joints.
- * Keep the saddle fixed relative to the rider while the neck, hocks and tail move. */
-export function createSteeds() {
+/** Keep the saddle fixed relative to the rider while the neck, hocks and tail move. */
+export function createSteed() {
   const torso = body(),
     skull = head(),
-    plume = tail()
+    plume = makeTail()
   const { leg, shin } = limbs()
-  return [0, 1].map(() => {
-    const root = new T.Group()
-    const mat = new T.MeshPhongMaterial({
-      vertexColors: true,
-      emissive: 0x150c32,
-      specular: 0x644fa1,
-      shininess: 15,
-      transparent: true,
-    })
-    const mount = new T.Mesh(torso, mat)
-    const face = new T.Mesh(skull, mat)
-    const tail = new T.Mesh(plume, mat)
-    root.add(mount)
-    mount.add(face, tail)
-    face.position.set(1.312, 1.716, 0)
-    tail.position.set(-0.982, 1.194, 0)
-    const legs = [-1, 1, -1, 1].map((dir, i) => {
-      const near = i >= 2
-      const thigh = new T.Mesh(leg, mat)
-      const hoof = new T.Mesh(shin, mat)
-      thigh.position.set(0.681 * dir, 0.997, near ? 0.181 : -0.181)
-      hoof.position.y = -0.452
-      thigh.add(hoof)
-      mount.add(thigh)
-      return { thigh, hoof, dir, phase: near ? 0 : -1.42 }
-    })
-    function update(f: Fighter, active: number, amount: number, reduced: boolean) {
-      const cycle = active * 0.346
-      const riding = reduced ? 0.52 : 1
-      mat.opacity = 0.952 * amount
-      root.visible = amount > 0
-      root.position.set(f.x, f.y - 0.29 * (1 - amount), -0.159)
-      root.scale.x = f.facing
-      mount.position.y = 0.036 + 0.043 * riding * cos(cycle * 2)
-      face.rotation.z = 0.33 * (1 - amount) + 0.123 * riding * sin(cycle)
-      tail.rotation.z = 0.13 * riding * sin(cycle + 0.8)
-      for (const { thigh, hoof, dir, phase } of legs) {
-        // Front and rear legs fold in opposite directions on the return stroke.
-        const t = cycle + phase
-        const fold = max(0, sin(t))
-        thigh.rotation.z = dir * riding * (0.86 * cos(t) + 0.33 * fold)
-        hoof.rotation.z = -dir * riding * (1.45 * fold + 0.08)
-      }
-    }
-    return { root, update }
+  const root = new T.Group()
+  const mat = new T.MeshPhongMaterial({
+    vertexColors: true,
+    emissive: 0x150c32,
+    specular: 0x644fa1,
+    shininess: 15,
+    transparent: true,
   })
+  const mount = new T.Mesh(torso, mat)
+  const face = new T.Mesh(skull, mat)
+  const tail = new T.Mesh(plume, mat)
+  root.add(mount)
+  mount.add(face, tail)
+  face.position.set(1.312, 1.716, 0)
+  tail.position.set(-0.982, 1.194, 0)
+  const legs = [-1, 1, -1, 1].map((dir, i) => {
+    const near = i >= 2
+    const thigh = new T.Mesh(leg, mat)
+    const hoof = new T.Mesh(shin, mat)
+    thigh.position.set(0.681 * dir, 0.997, near ? 0.181 : -0.181)
+    hoof.position.y = -0.452
+    thigh.add(hoof)
+    mount.add(thigh)
+    return { thigh, hoof, dir, phase: near ? 0 : -1.42 }
+  })
+  function update(f: Fighter, active: number, amount: number, reduced: boolean) {
+    const cycle = active * 0.346
+    const riding = reduced ? 0.52 : 1
+    mat.opacity = 0.952 * amount
+    root.visible = amount > 0
+    root.position.set(f.x, f.y - 0.29 * (1 - amount), -0.159)
+    root.scale.x = f.facing
+    mount.position.y = 0.036 + 0.043 * riding * cos(cycle * 2)
+    face.rotation.z = 0.33 * (1 - amount) + 0.123 * riding * sin(cycle)
+    tail.rotation.z = 0.13 * riding * sin(cycle + 0.8)
+    for (const { thigh, hoof, dir, phase } of legs) {
+      // Front and rear legs fold in opposite directions on the return stroke.
+      const t = cycle + phase
+      const fold = max(0, sin(t))
+      thigh.rotation.z = dir * riding * (0.86 * cos(t) + 0.33 * fold)
+      hoof.rotation.z = -dir * riding * (1.45 * fold + 0.08)
+    }
+  }
+  return { root, update }
 }

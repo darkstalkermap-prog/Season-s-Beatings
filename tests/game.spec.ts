@@ -2,11 +2,17 @@ import { test, expect, type Page } from '@playwright/test'
 import { FIGHTERS } from '../src/sim/rules'
 
 const click = (page: Page, action: string) => page.locator(`[data-action="${action}"]`).first().click()
+// The cue lasts only 34 ticks, shorter than a locator assertion's retry interval.
+async function waitForFight(page: Page) {
+  await page.waitForFunction(() => document.querySelector('.call')?.textContent === 'Fight!', null, {
+    timeout: 30000,
+  })
+}
 async function fight(page: Page) {
   await click(page, 'start')
   await expect(page.locator('#scene canvas')).toBeVisible()
   await expect(page.locator('.call')).toHaveText('3')
-  await expect(page.locator('.call')).toHaveText('Fight!')
+  await waitForFight(page)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -112,6 +118,8 @@ test('standalone build renders real assets and starts a match with network disab
     await checkArt('.portrait')
     await checkArt('.portrait.bunny')
     await checkArt('.portrait.leprechaun')
+    await checkArt('.portrait.cupid')
+    await checkArt('.portrait.snowman')
     await click(page, 'frost')
     await click(page, 'rival-bunny')
     await click(page, 'dungeon')
@@ -197,7 +205,7 @@ test('standard controller guide, local assignment, menu navigation and combat', 
   await tap(0)
   await expect(page.locator('.hint')).toContainText('P1 controller')
   await tap(0)
-  await expect(page.locator('.call')).toHaveText('Fight!')
+  await waitForFight(page)
   await expect(page.locator('.p1 .ready span')).toContainText('R / ×')
   await tap(3)
   await expect(page.locator('.status.p2 .damage span')).toHaveText('14')
@@ -232,7 +240,7 @@ test('Directional controls choose two new fighters and the dungeon, and rematch 
   await page.keyboard.press('Escape')
   await expect(page.locator('.pause .tag')).toContainText('Krampus’s Dungeon')
   await click(page, 'restart')
-  await expect(page.locator('.call')).toHaveText('Fight!')
+  await waitForFight(page)
   await page.keyboard.press('Numpad5')
   await expect(page.locator('.status.p1 .damage span')).toHaveText(
     String(FIGHTERS.frost.moves.special.damage),
@@ -247,6 +255,7 @@ test('inspect and rotate the in-game models, swap opponents and change the arena
   await click(page, 'rival-frost')
   await click(page, 'frost')
   await expect(page.locator('[data-action=rival-bunny]')).toHaveAttribute('aria-pressed', 'true')
+  test.setTimeout(150_000)
   for (const id of Object.keys(FIGHTERS)) {
     await click(page, 'model-' + id)
     await expect(page.locator('.showcase.' + id + ' #inspect canvas')).toBeVisible()
@@ -272,8 +281,8 @@ test('inspect and rotate the in-game models, swap opponents and change the arena
 
 test('Horseman and Leprechaun can trade specials in Easter Wonderland', async ({ page }) => {
   await click(page, 'local')
-  await expect(page.locator('.card')).toHaveCount(6)
-  await expect(page.locator('.venue')).toHaveCount(4)
+  await expect(page.locator('.card')).toHaveCount(14)
+  await expect(page.locator('.venue')).toHaveCount(14)
   await click(page, 'horseman')
   await click(page, 'rival-leprechaun')
   await click(page, 'wonderland')
@@ -287,9 +296,83 @@ test('Horseman and Leprechaun can trade specials in Easter Wonderland', async ({
   await page.keyboard.press('Escape')
   await expect(page.locator('.pause .tag')).toContainText('Easter Wonderland')
   await click(page, 'restart')
-  await expect(page.locator('.call')).toHaveText('Fight!')
+  await waitForFight(page)
   await page.keyboard.press('KeyE')
   await expect(page.locator('.status.p2 .damage span')).toHaveText(
     String(FIGHTERS.horseman.moves.special.damage),
   )
+})
+
+test('every home arena is selectable and all four larger modes load with the right fighters', async ({
+  page,
+}) => {
+  test.setTimeout(175_000)
+  for (const [mode, stage, size, teams] of [
+    ['2v2', 'tavern', 4, true],
+    ['ffa4', 'palace', 4, false],
+    ['4v4', 'mountain', 8, true],
+    ['ffa8', 'express', 8, false],
+  ] as const) {
+    await click(page, 'solo')
+    if (mode === '2v2') {
+      for (const venue of await page.locator('.venue').all()) {
+        await venue.click()
+        await expect(venue).toHaveAttribute('aria-pressed', 'true')
+        const owner = (await venue.getAttribute('title'))!.split(' · ')[0]
+        await expect(page.locator('.maps h2')).toContainText(owner)
+      }
+      await page.keyboard.press('ArrowUp')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('Enter')
+    } else await click(page, 'mode-' + mode)
+    await expect(page.locator('.seat')).toHaveCount(size)
+    await expect(page.locator('.maps h2')).toContainText(size === 4 ? '1.5×' : '2×')
+    await click(page, 'seat-0')
+    await click(page, 'snowman')
+    await click(page, 'nutcracker')
+    await click(page, 'seat-' + (size - 1))
+    await click(page, 'time')
+    await expect(page.locator('.seat').last()).toContainText('Father Time')
+    await expect(page.locator('.seat').first()).toHaveAttribute('aria-pressed', 'true')
+    await click(page, stage)
+    await click(page, 'start')
+    await expect(page.locator('.partyHud .status')).toHaveCount(size)
+    await expect(page.locator('.partyHud.teams')).toHaveCount(teams ? 1 : 0)
+    await expect(page.locator('.status.p1 .id')).toContainText('Snowman')
+    await expect(page.locator('.status.p2 .id')).toContainText('Nutcracker')
+    await expect(page.locator('.status .id strong').filter({ hasText: 'CPU' })).toHaveCount(size - 1)
+    await expect(page.locator('.timer span')).not.toHaveText('0:00', { timeout: 30000 })
+    await page.keyboard.press('Escape')
+    await click(page, 'home')
+  }
+})
+
+test('local teammates can bring two more controllers and restart a full 2v2', async ({ page }) => {
+  await page.evaluate(() => {
+    const pads = [0, 1].map((index) => ({
+      index,
+      id: 'Gamepad',
+      mapping: 'standard',
+      connected: true,
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+      axes: [0, 0, 0, 0],
+    }))
+    Object.defineProperty(navigator, 'getGamepads', { value: () => pads, configurable: true })
+  })
+  await click(page, 'local')
+  await click(page, 'mode-2v2')
+  await click(page, 'allies')
+  await click(page, 'humans')
+  await click(page, 'humans')
+  await expect(page.locator('.seat').nth(1)).toContainText('Blue · P2')
+  await expect(page.locator('.seat').nth(2)).toContainText('Pad 1')
+  await expect(page.locator('.seat').last()).toContainText('Pad 2')
+  await click(page, 'grove')
+  await click(page, 'start')
+  await expect(page.locator('.teams .status .id strong')).toHaveText(['P1', 'P2', 'P3', 'P4'])
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.pause .tag')).toContainText('2v2 · Enchanted Grove')
+  await click(page, 'restart')
+  await expect(page.locator('.teams .status')).toHaveCount(4)
+  await expect(page.locator('.timer span')).not.toHaveText('0:00', { timeout: 30000 })
 })

@@ -174,7 +174,7 @@ function controller(c: Controls, player: number) {
       <label class="option">Dead zone<input data-deadzone type="range" min="15" max="55" step="5" value="${Math.round(c.deadzone() * 100)}"><output>${Math.round(c.deadzone() * 100)}%</output></label>
     </aside>
     </div>
-    <div class="panelFoot"><span>Choose a button to swap actions. Presets replace P${player + 1}’s mapping.</span>
+    <div class="panelFoot"><span>Select a button to swap actions. P3–P8 use P1’s layout.</span>
     <button class="link" data-action="resetPad">Reset P${player + 1} buttons</button></div>`
 }
 
@@ -186,6 +186,6 @@ export function guide(c: Controls, tab: ControlTab, player: number, tutorial: bo
     ${toggle('padTab', icon('pad') + ' Controller', tab === 'padTab')}
     ${toggle('touchTab', icon('touch') + ' Touch', tab === 'touchTab')}
     </nav>
-    ${tutorial ? `<p class="intro">Build damage to launch your rival farther. Knock them out of the arena to take a life. Last fighter standing wins!</p>` : ''}
+    ${tutorial ? `<p class="intro">Build damage and launch rivals out of the arena to take lives. The last fighter or team standing wins. In team modes, allies share a color and cannot hurt each other.</p>` : ''}
     ${tab === 'touchTab' ? touchGuide() : tab === 'padTab' ? controller(c, player) : keyboard(c, tutorial)}`
 }

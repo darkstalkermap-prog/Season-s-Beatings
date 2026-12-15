@@ -676,3 +676,109 @@ test('a timed dodge disarms the whole trap field, and jumping over it lets it ex
   assert.ok(!jump.projectiles.some((p) => p.active))
   assert.equal(jump.fighters[1].damage, 0)
 })
+
+test('all eight new fighters can land their specials and spend a full ultimate through guard', () => {
+  for (const id of [
+    'cupid',
+    'time',
+    'ginger',
+    'reaper',
+    'nature',
+    'turkey',
+    'snowman',
+    'nutcracker',
+  ] as const) {
+    const special = duel(id)
+    const move = FIGHTERS[id].moves.special
+    const trace = play(special, 50, { special: true })
+    assert.equal(special.fighters[1].damage, move.damage, id)
+    assert.equal(
+      trace.filter((e) => e.type === 'explode').length,
+      ['cupid', 'nature', 'snowman', 'nutcracker'].includes(id) ? 1 : 0,
+      id,
+    )
+    const ultimate = duel(id)
+    const [source, victim] = ultimate.fighters
+    source.energy = 100
+    const events = play(ultimate, 85, { ultimate: true }, { block: true })
+    const hits = id === 'cupid' || id === 'snowman' ? VOLLEY.lifts.length : 1
+    assert.equal(victim.damage, FIGHTERS[id].moves.ultimate.damage * hits, id)
+    assert.equal(events.filter((e) => e.type === 'ultimate').length, 1, id)
+    assert.equal(source.energy, 0, id)
+  }
+})
+
+test('Cupid can jump a third time and Turkey glides by holding jump without spending another jump', () => {
+  const game = start({ fighters: ['cupid', 'turkey'] })
+  const [cupid, turkey] = game.fighters
+  let jumps = 0
+  for (let n = 0; n < 4; n++) {
+    const events = play(game, 9, { jump: true }, { jump: true })
+    jumps += events.filter((e) => e.type === 'jump' && e.player === 0).length
+    play(game, 1, {}, { jump: true })
+  }
+  assert.equal(jumps, 3)
+  assert.ok(!cupid.doubleJump)
+  assert.equal(turkey.vy, -4)
+  assert.ok(turkey.doubleJump)
+  play(game, 1)
+  assert.ok(turkey.vy < -4)
+  play(game, 130)
+  assert.ok(cupid.grounded && cupid.doubleJump)
+})
+
+test('Pendulum and Snowball apply slow once through the shared immunity window and never through guard', () => {
+  for (const id of ['time', 'snowman'] as const) {
+    const blocked = duel(id)
+    play(blocked, 20, { special: true }, { block: true })
+    assert.equal(blocked.fighters[1].slow, 0)
+    const direct = duel(id)
+    play(direct, 20, { special: true })
+    const target = direct.fighters[1]
+    assert.ok(target.slow)
+    play(direct, target.slow)
+    assert.equal(target.frostImmune, FROSTBITE.immunity)
+    direct.fighters[0].x = target.x - 1.4
+    play(direct, 25, { special: true })
+    assert.equal(target.slow, 0)
+    assert.equal(target.damage, 2 * FIGHTERS[id].moves.special.damage)
+  }
+})
+
+test('Father Time can dodge again sooner while Gingerbread guards without chip damage', () => {
+  const dodges = start({ fighters: ['time', 'ginger'] })
+  play(dodges, 28, { dodge: true }, { dodge: true })
+  play(dodges, 1)
+  play(dodges, 1, { dodge: true }, { dodge: true })
+  assert.equal(dodges.fighters[0].action, 'dodge')
+  assert.notEqual(dodges.fighters[1].action, 'dodge')
+  const guard = duel('nutcracker', 'ginger')
+  play(guard, 25, { heavy: true }, { block: true })
+  const [source, target] = guard.fighters
+  assert.equal(target.damage, 0)
+  assert.ok(target.energy)
+  assert.equal(source.energy, 0)
+  const direct = duel('nutcracker')
+  play(direct, 25, { heavy: true })
+  assert.equal(direct.fighters[0].energy, FIGHTERS.nutcracker.moves.heavy.damage + 12)
+})
+
+test('Reaper drains clean hits while Mother Nature regenerates only during a break in combat', () => {
+  const game = duel('reaper', 'nature')
+  const [source, target] = game.fighters
+  source.damage = 8
+  target.damage = 10
+  play(game, 16, { special: true }, { block: true })
+  assert.equal(source.damage, 8)
+  play(game, 45)
+  source.x = target.x - 1.4
+  play(game, 15, { light: true })
+  assert.equal(source.damage, 6)
+  target.damage = 30
+  play(game, HZ - 1)
+  assert.equal(target.damage, 30)
+  play(game, 35)
+  assert.equal(target.damage, 29)
+  play(game, HZ, {}, { light: true })
+  assert.equal(target.damage, 29)
+})

@@ -106,7 +106,226 @@ const sugarMeadow: Bar[] = [
   [38, 54, 60, 69, 0, 0, 0, 0, 0],
 ]
 
+// The ten holiday arrangements use numbered notation. Each bar starts with
+// the chord's degree, then one melody degree per eighth. A dash prolongs a note,
+// 8 and 9 continue into the next octave. Derive the third and fifth in key.
+const major = [0, 2, 4, 5, 7, 9, 11]
+const minor = [0, 2, 3, 5, 7, 8, 10]
+const dorian = [0, 2, 3, 5, 7, 9, 10]
+const mixolydian = [0, 2, 4, 5, 7, 9, 10]
+
+function song(tonic: number, scale: number[], tempo: number, gain: number, lines: string[]) {
+  function degree(i: number) {
+    return tonic + 12 * Math.floor((i - 1) / 7) + scale[(i - 1) % 7]
+  }
+  const bars = lines.map((line): Bar => {
+    const chord = Number(line[0])
+    const melody = Array.from(line.slice(2), (d) => (d === '-' ? 0 : degree(Number(d))))
+    let bass = degree(chord) - 24
+    if (bass > 46) bass -= 12
+    const middle = degree(chord + 2) - 12
+    const top = degree(chord + 4) - 12
+    return [bass, middle, top, ...melody]
+  })
+  return { bars, tempo, gain }
+}
+
+const holidayScores = {
+  // The Lantern Gallop. A minor jig with a repeated pedal under the organ.
+  hollow: song(64, minor, 166, 0.52, [
+    '1:515835',
+    '7:427-54',
+    '6:363865',
+    '5:257-4-',
+    '1:515835',
+    '3:757-98',
+    '4:686542',
+    '5:5--2--',
+    '6:8-3653',
+    '7:7-2542',
+    '1:8-5985',
+    '3:7--3-5',
+    '4:68642-',
+    '7:75754-',
+    '1:5-3185',
+    '5:2--5--',
+  ]),
+  // Lucky Reel. A D Mixolydian dance with a flat seventh on the turnaround.
+  tavern: song(62, mixolydian, 171, 0.74, [
+    '1:135853',
+    '4:464231',
+    '1:353135',
+    '7:7-5242',
+    '1:135853',
+    '4:468968',
+    '7:754232',
+    '1:1--1--',
+    '4:8-6486',
+    '1:5-3853',
+    '7:7-2457',
+    '1:885323',
+    '4:468968',
+    '7:754242',
+    '1:313585',
+    '5:2--5-2',
+  ]),
+  // Rosewater Waltz. The high harp answers the reed in contrary motion.
+  palace: song(65, major, 140, 0.76, [
+    '1:3--5-6',
+    '6:8--6-5',
+    '2:4-2432',
+    '5:2---12',
+    '1:3--5-7',
+    '6:8--9-8',
+    '4:6-4564',
+    '5:5-----',
+    '3:7--5-3',
+    '6:6--8-6',
+    '2:9-8642',
+    '5:5---23',
+    '4:4--6-8',
+    '5:7--5-2',
+    '1:3-2123',
+    '5:2--5--',
+  ]),
+  // Twelve Bright Bells. A syncopated clock chime over a four-on-the-floor bass.
+  city: song(58, mixolydian, 128, 0.71, [
+    '1:8--5--38',
+    '7:7--4-2--',
+    '4:6--4--68',
+    '1:5-3--5--',
+    '1:8--5--38',
+    '7:7--4-2-4',
+    '2:6-4-69-8',
+    '5:7--5-2--',
+    '4:4-48-68-',
+    '1:3-35-85-',
+    '6:6-68-98-',
+    '7:7--4--24',
+    '4:6--4--68',
+    '7:7--4-2-4',
+    '1:8-5-35-3',
+    '5:2-----5-',
+  ]),
+  // Icing on the Roof. A skipping confection of tuned wood and bells.
+  village: song(60, major, 152, 1.05, [
+    '1:3-535-13',
+    '4:4-686---',
+    '2:2-464-24',
+    '5:5-757---',
+    '1:3-535-13',
+    '4:4-686-89',
+    '5:7-527-52',
+    '1:8-------',
+    '6:8-683-68',
+    '3:7-535---',
+    '4:6-468-64',
+    '1:5-315---',
+    '2:2-646-89',
+    '5:7-527-52',
+    '1:8-531-35',
+    '5:2--5----',
+  ]),
+  // Parish of Shadows. A low B-minor toll with high, spaced answers.
+  cemetery: song(59, minor, 114, 0.56, [
+    '1:1---5--3',
+    '6:6----5-3',
+    '4:4---2-1-',
+    '5:2-----5-',
+    '1:1---5--3',
+    '3:7----5-3',
+    '4:6-4--2-1',
+    '5:2-------',
+    '1:8---7--5',
+    '7:7-----4-',
+    '6:6--8-6-5',
+    '3:3-----5-',
+    '4:6---4--2',
+    '6:3--1-3--',
+    '5:2---5--7',
+    '1:8-------',
+  ]),
+  // Fernsong. A Dorian flute with a gently rolling broken chord.
+  grove: song(62, dorian, 144, 0.66, [
+    '1:1-235-',
+    '4:6--4-2',
+    '7:4-257-',
+    '1:8--5--',
+    '3:3-457-',
+    '4:8--6-4',
+    '2:2-4654',
+    '5:5-----',
+    '4:8-646-',
+    '7:7--4-2',
+    '1:1-358-',
+    '3:7--5--',
+    '4:6-4898',
+    '7:7-542-',
+    '1:3-2185',
+    '5:2--5--',
+  ]),
+  // The Harvest Table. Broad horn calls punctuated by a small snare.
+  feast: song(67, major, 136, 0.58, [
+    '1:1-3-5--3',
+    '4:4-6-8---',
+    '1:5--315-3',
+    '5:2---5---',
+    '1:1-3-5--3',
+    '4:4-6-8---',
+    '2:6--424-6',
+    '5:5---2---',
+    '6:6-68-6-3',
+    '3:5-57-5-3',
+    '4:4-46-8-6',
+    '1:5---3---',
+    '4:4-6-8--4',
+    '5:5-7-9--5',
+    '1:8--531-3',
+    '5:2---5---',
+  ]),
+  // Summit Lights. Open fifths and a gliding high register in A major.
+  mountain: song(69, major, 158, 0.66, [
+    '1:5--1-2',
+    '6:3--6--',
+    '4:4--6-8',
+    '5:7-----',
+    '1:5--1-2',
+    '6:3--6--',
+    '2:4-2698',
+    '5:5-----',
+    '4:8--6-4',
+    '3:7--5-3',
+    '6:6--8-9',
+    '1:8--5--',
+    '4:6--4-1',
+    '2:2-4642',
+    '1:3--5-8',
+    '5:7--5--',
+  ]),
+  // The Polar Local. Two short whistle phrases above a train-wheel march.
+  express: song(57, minor, 158, 0.71, [
+    '1:5-58--53',
+    '7:4-47--42',
+    '6:3-36-865',
+    '5:2--5----',
+    '1:5-58--53',
+    '7:4-47--42',
+    '4:6-68-642',
+    '5:5--2--5-',
+    '6:8-68-685',
+    '3:7-57-573',
+    '4:6-46-468',
+    '5:7--5--2-',
+    '1:5-58--53',
+    '7:4-47--42',
+    '6:3-36-865',
+    '5:2---5---',
+  ]),
+}
+type HolidayTrack = keyof typeof holidayScores
+
 const scores = {
+  ...holidayScores,
   menu: { bars: workshopWaltz, tempo: 114, gain: 1 },
   battle: { bars: midnightMarch, tempo: 148, gain: 1 },
   dungeon: { bars: cinderCanticle, tempo: 168, gain: 0.74 },
@@ -175,6 +394,7 @@ class Mixer {
   private horn = this.ctx.createPeriodicWave(new Float32Array(6), [0, 1, 0.56, 0.35, 0.17, 0.08])
   private organ = this.ctx.createPeriodicWave(new Float32Array(9), [0, 1, 0.32, 0.08, 0.4, 0, 0.14, 0, 0.07])
   private lastHover = -1
+  private lastImpact: Partial<Record<SoundName, number>> = {}
 
   constructor() {
     this.music.gain.value = 0
@@ -299,7 +519,9 @@ class Mixer {
           if (track === 'dungeon') this.dungeon(row, step % beats, next, cadence, secondPass)
           else if (track === 'kingdom') this.kingdom(row, step % beats, next, cadence, secondPass)
           else if (track === 'wonderland') this.wonderland(row, step % beats, next, cadence, secondPass)
-          else this.arrange(row, step % beats, next, track === 'battle', cadence, secondPass)
+          else if (track === 'menu' || track === 'battle')
+            this.arrange(row, step % beats, next, track === 'battle', cadence, secondPass)
+          else this.holiday(track, row, step % beats, next, cadence, secondPass)
         }
         next += eighth
         step++
@@ -425,6 +647,190 @@ class Mixer {
     }
   }
 
+  private holiday(track: HolidayTrack, row: Bar, i: number, t: number, cadence: boolean, vary: boolean) {
+    const bus = this.part
+    const [root, mid, high] = row
+    const lead = row[i + 3]
+    const beats = row.length - 3
+    const eighth = 30 / holidayScores[track].tempo
+    const last = i === beats - 1
+    const bass = (key: number, voice: Voice = 'triangle', gain = 0.142, length = 0.53) => {
+      this.note(bus, t, voice, hz(key), gain, length, undefined, 0.009, 0.24)
+    }
+    const pad = (voice: Voice, level: number) => {
+      for (const pitch of [mid, high])
+        this.note(bus, t, voice, hz(pitch), level, eighth * beats * 1.07, undefined, 0.12, 0.64)
+    }
+    const pluck = (key: number, gain = 0.072) => this.note(bus, t, 'triangle', hz(key), gain, 0.35)
+    const kick = (gain = 0.127) => this.note(bus, t, 'sine', 142, gain, 0.32, 48)
+    const tap = (pitch: number, gain = 0.085) => this.note(bus, t, 'noise', pitch, gain, 0.172, pitch * 0.36)
+    if (lead) {
+      let span = 1
+      while (row[i + 3 + span] === 0) span++
+      const length = span * eighth
+      const sustain = (wave: Voice, note: number, gain: number, attack = 0.019) => {
+        this.note(bus, t, wave, hz(note), gain, length + 0.122, undefined, attack, 0.62)
+      }
+      switch (track) {
+        case 'tavern':
+          sustain('horn', lead, 0.109, 0.013)
+          this.note(bus, t, 'sine', hz(lead) * 0.965, 0.064, length, hz(lead) * 1.003, 0.012, 0.48)
+          break
+        case 'hollow':
+          sustain('organ', lead - 12, 0.156)
+          if (vary || span > 1) this.bell(bus, t, lead, 0.061, 0.68)
+          break
+        case 'palace':
+          sustain('horn', lead - 12, 0.099, 0.047)
+          this.bell(bus, t, lead, 0.087, length + 0.71)
+          break
+        case 'city':
+          sustain('triangle', lead, 0.116)
+          this.bell(bus, t, lead + 12, 0.054, 0.51)
+          break
+        case 'village':
+          this.note(bus, t, 'triangle', hz(lead), 0.147, 0.316)
+          this.bell(bus, t, lead + 12, 0.064, 0.34)
+          break
+        case 'cemetery':
+          this.bell(bus, t, lead, 0.107, length + 1.5)
+          sustain('organ', lead - 12, 0.115, 0.068)
+          break
+        case 'grove':
+          sustain('sine', lead, 0.104, 0.051)
+          this.note(bus, t, 'triangle', hz(lead) * 1.998, 0.044, length + 0.08, undefined, 0.053, 0.5)
+          break
+        case 'feast':
+          sustain('horn', lead - 12, 0.147)
+          if (span > 1 || vary) sustain('triangle', lead, 0.077)
+          break
+        case 'mountain':
+          this.bell(bus, t, lead, 0.089, length + 1.23)
+          sustain('triangle', lead - 12, 0.091, 0.07)
+          break
+        case 'express':
+          sustain('horn', lead, 0.128, 0.008)
+          if (span > 1) this.note(bus, t, 'sine', hz(lead) * 1.92, 0.063, length, hz(lead) * 2, 0.063, 0.44)
+          break
+      }
+    }
+    // Each venue has its own bass rhythm and percussion. Vary the answers
+    // and fills on the second pass without changing the principal melody.
+    switch (track) {
+      case 'hollow':
+        if (i === 0 || i === 3) {
+          bass(root, 'horn', 0.137)
+          kick()
+        }
+        if (i === 2 || i === 5) pluck(i === 2 ? mid : high)
+        if (i === 1 || i === 3 || i === 4) {
+          this.note(bus, t, 'triangle', i === 3 ? 206 : 288, 0.092, 0.102, 82)
+          tap(2060)
+        }
+        break
+      case 'tavern':
+        if (i % 3 === 0) {
+          bass(i ? root + 7 : root)
+          if (i) tap(3190, 0.137)
+          else kick()
+        } else if (i % 3 === 2) {
+          pluck(mid, 0.076)
+          pluck(high, 0.069)
+          if (vary) tap(4800)
+        }
+        break
+      case 'palace':
+        if (!i) {
+          bass(root, 'triangle', 0.153, 0.92)
+          kick(0.091)
+        }
+        if (i === 2 || i === 4) {
+          pluck(mid, 0.106)
+          pluck(high, 0.086)
+          tap(3800, 0.058)
+        }
+        if (i % 2 && (!lead || vary)) this.bell(bus, t, (i === 1 ? high : mid) + 12, 0.042, 0.68)
+        break
+      case 'city':
+        if (!i) pad('sine', 0.046)
+        if (i % 2 === 0) kick(0.158)
+        else {
+          bass(i === 5 ? root + 12 : root, 'horn', 0.122, 0.29)
+          tap(7350, 0.082)
+        }
+        if (i % 4 === 2) tap(3550, 0.158)
+        if (vary && !lead) pluck(i % 2 ? high : mid)
+        break
+      case 'village':
+        if (i % 4 === 0) {
+          kick()
+          bass(i ? root + 7 : root)
+        }
+        if (i % 4 === 2) {
+          tap(3640, 0.111)
+          pluck(high)
+          pluck(mid)
+        }
+        if (i % 2 && (!lead || vary)) this.note(bus, t, 'sine', i === 5 ? 690 : 505, 0.064, 0.111, 260)
+        break
+      case 'cemetery':
+        if (i === 0) {
+          pad('organ', 0.052)
+          this.bell(bus, t, root + 12, 0.071, 1.92)
+        }
+        if (i === 0 || i === 3 || i === 5) {
+          bass(root, 'horn', 0.133, 0.77)
+          kick(0.112)
+        }
+        if (i === 4) {
+          this.note(bus, t, 'noise', 2490, 0.126, 0.62, 415, 0.01)
+        }
+        if (vary && i % 2) pluck(i < 4 ? mid : high)
+        break
+      case 'grove':
+        if (i % 3 === 0) {
+          bass(i ? root + 7 : root, 'sine', 0.128, 0.82)
+          this.note(bus, t, 'triangle', i ? 192 : 153, 0.116, 0.31, 68)
+        }
+        pluck(i % 3 === 0 ? root + 12 : i % 3 === 1 ? mid : high, 0.076)
+        if (i === 2 || i === 5) tap(5670, 0.082)
+        if (vary && !lead) this.bell(bus, t + eighth * 0.5, high + 12, 0.039, 0.46)
+        break
+      case 'feast':
+        if (i % 2 === 0) {
+          bass(i % 4 === 0 ? root : root + 7, 'horn', 0.115, 0.38)
+          if (i % 4 === 0) kick()
+          else tap(3250, 0.14)
+        } else {
+          pluck(i < 4 ? mid : high, 0.091)
+          if (vary) pluck(i < 4 ? high : mid, 0.049)
+        }
+        break
+      case 'mountain':
+        if (!i) {
+          pad('triangle', 0.055)
+          kick(0.152)
+        }
+        if (i % 3 === 0) bass(root, 'horn', 0.106, 0.79)
+        if (i === 3) tap(4730, 0.128)
+        pluck(i % 3 === 0 ? high : i % 3 === 1 ? mid : root + 12, 0.073)
+        if (vary && i % 2 === 0) this.bell(bus, t + 0.059, mid + 12, 0.036, 0.61)
+        break
+      case 'express':
+        if (i % 2 === 0) {
+          bass(i % 4 === 0 ? root : root + 7, 'triangle', 0.145, 0.34)
+          if (i % 4 === 0) kick(0.144)
+          else tap(3760, 0.155)
+        } else {
+          this.note(bus, t, 'noise', 1200, 0.091, 0.156, 5100)
+          pluck(i % 4 === 1 ? mid : high, 0.079)
+        }
+        if (vary && i % 4 === 2) this.note(bus, t + eighth * 0.5, 'noise', 4380, 0.06, 0.104, 571)
+        break
+    }
+    if (cadence && last) this.note(bus, t, 'noise', 639, 0.073, eighth, 4200, 0.075)
+  }
+
   private finale(win: boolean, t: number) {
     const line = win ? [62, 66, 69, 74, 0, 73, 74, 78] : [69, 65, 64, 62]
     const chord = win ? [38, 54, 57, 62] : [38, 53, 57, 62]
@@ -445,6 +851,12 @@ class Mixer {
 
   play(name: SoundName, id?: FighterId) {
     const t = this.ctx.currentTime
+    // One shared impact for a simultaneous multi-target strike. Stacking up to
+    // seven identical waveforms produces a much louder copy with no extra detail.
+    if (name === 'hit' || name === 'smash' || name === 'block' || name === 'land' || name === 'ko') {
+      if (t - (this.lastImpact[name] ?? -1) < 0.022) return
+      this.lastImpact[name] = t
+    }
     const bus = this.effects
     const santa = id === 'santa'
     const air = (from: number, to: number, gain: number, length: number, rise = 0.003) =>
@@ -463,7 +875,25 @@ class Mixer {
       if (santa) chimes([86, 93], 0.038, gain, 0.28)
       else if (id === 'bunny') hop(t, 203, gain * 1.6)
       else if (id === 'frost') chimes([90, 83, 88], 0.019, gain * 0.74, 0.44)
-      else if (id === 'horseman') {
+      else if (id === 'cupid') chimes([81, 85, 88], 0.041, gain * 0.86, 0.37)
+      else if (id === 'time') {
+        this.note(bus, t, 'triangle', 770, gain, 0.1, 257)
+        this.bell(bus, t + 0.071, 74, gain, 0.61)
+      } else if (id === 'ginger') hop(t, 369, gain * 1.35)
+      else if (id === 'reaper') this.note(bus, t, 'organ', 268, gain * 1.81, 0.49, 58, 0.041)
+      else if (id === 'nature') {
+        this.note(bus, t, 'sine', 673, gain, 0.17, 1087)
+        this.note(bus, t + 0.095, 'sine', 1093, gain, 0.169, 589)
+      } else if (id === 'turkey') {
+        for (let i = 0; i < 3; i++)
+          this.note(bus, t + 0.057 * i, 'horn', 195 + 39 * i, gain * 1.56, 0.112, 124)
+      } else if (id === 'snowman') {
+        air(3410, 1270, gain * 2, 0.24)
+        this.bell(bus, t, 86, gain, 0.38)
+      } else if (id === 'nutcracker') {
+        this.note(bus, t, 'horn', 294, gain * 1.75, 0.204, 221)
+        this.note(bus, t + 0.056, 'triangle', 618, gain, 0.099, 139)
+      } else if (id === 'horseman') {
         this.note(bus, t, 'organ', 247, gain * 1.9, 0.43, 92, 0.029)
         this.bell(bus, t + 0.039, 83, gain * 0.65, 0.41)
       } else if (id === 'leprechaun') chimes([79, 86, 95], 0.026, gain * 0.86, 0.31)
@@ -530,6 +960,32 @@ class Mixer {
         accent(name === 'heavy' ? 0.083 : 0.047)
         break
       case 'special':
+        if (
+          id === 'time' ||
+          id === 'reaper' ||
+          id === 'nature' ||
+          id === 'cupid' ||
+          id === 'snowman' ||
+          id === 'nutcracker'
+        ) {
+          const wind = FIGHTERS[id].moves.special.startup / HZ
+          accent(0.079)
+          air(id === 'reaper' ? 2210 : 587, id === 'reaper' ? 119 : 4550, 0.251, wind + 0.23, wind)
+          const at = t + wind
+          if (id === 'time') {
+            this.bell(bus, at, 62, 0.153, 1.044)
+            this.note(bus, at, 'organ', 385, 0.133, 0.419, 157)
+          } else if (id === 'reaper') this.note(bus, at, 'horn', 370, 0.147, 0.49, 68)
+          else if (id === 'nutcracker') {
+            this.note(bus, at, 'triangle', 215, 0.273, 0.396, 47)
+            this.note(bus, at, 'noise', 1807, 0.415, 0.29, 249)
+          } else if (id === 'cupid') {
+            this.bell(bus, at, 93, 0.057, 0.418)
+            this.note(bus, at, 'sine', 525, 0.111, 0.232, 1455)
+          } else if (id === 'nature') hop(at, 259, 0.115)
+          else this.note(bus, at, 'triangle', 237, 0.187, 0.247, 79)
+          break
+        }
         if (id === 'horseman') {
           const launch = FIGHTERS.horseman.moves.special.startup / HZ
           this.note(bus, t, 'organ', 76, 0.138, 0.46, 338, 0.051)
@@ -576,6 +1032,59 @@ class Mixer {
         air(1540, 332, 0.37, 0.29)
         break
       case 'ultimate':
+        if (id === 'cupid' || id === 'snowman') {
+          const cupid = id === 'cupid'
+          const keys = cupid ? [69, 73, 76, 81, 85] : [83, 78, 76, 71, 66]
+          const wind = FIGHTERS[id].moves.ultimate.startup
+          air(358, 3886, 0.254, 0.661, wind / HZ)
+          VOLLEY.lifts.forEach((_, i) => {
+            const at = t + (wind + i * VOLLEY.interval) / HZ
+            this.bell(bus, at, keys[i % keys.length], 0.119, 0.56)
+            if (cupid) this.note(bus, at, 'sine', 556, 0.084, 0.138, 1320)
+            else {
+              this.note(bus, at, 'triangle', 352, 0.151, 0.194, 79)
+              this.note(bus, at, 'noise', 3812, 0.207, 0.214, 1020)
+            }
+          })
+          break
+        }
+        if (
+          id === 'time' ||
+          id === 'ginger' ||
+          id === 'reaper' ||
+          id === 'nature' ||
+          id === 'turkey' ||
+          id === 'nutcracker'
+        ) {
+          const wind = FIGHTERS[id].moves.ultimate.startup / HZ
+          const at = t + wind
+          accent(0.077)
+          air(512, 4490, 0.259, wind + 0.31, wind)
+          this.note(bus, at, 'triangle', 165, 0.237, 0.62, 48)
+          if (id === 'time') {
+            for (let i = 0; i < 4; i++) {
+              this.note(bus, t + (wind * i) / 4, 'triangle', i % 2 ? 985 : 704, 0.117, 0.082, 336)
+            }
+            for (const key of [50, 57, 62, 69]) this.bell(bus, at, key, 0.089, 1.67)
+          } else if (id === 'reaper') {
+            this.note(bus, t, 'organ', 59, 0.208, 0.62, 339, wind)
+            this.note(bus, at, 'organ', 269, 0.129, 0.797, 62, 0.055, 0.6)
+            this.note(bus, at, 'noise', 3451, 0.251, 0.768, 128)
+          } else if (id === 'nature') {
+            chimes([62, 65, 69, 74, 81], wind / 4, 0.104, 0.935)
+            this.note(bus, at, 'sine', 413, 0.124, 0.577, 1268, 0.117)
+          } else if (id === 'ginger') {
+            for (let i = 0; i < 5; i++) hop(at + i * 0.071, 167 + i * 54, 0.101)
+          } else {
+            const notes = id === 'turkey' ? [55, 62, 67, 71, 74] : [57, 57, 64, 69, 72, 76]
+            notes.forEach((key, i) => {
+              const start = at + i * 0.091
+              this.note(bus, start, 'horn', hz(key), 0.134, 0.235, undefined, 0.014, 0.43)
+              if (id === 'nutcracker') this.note(bus, start, 'noise', 3943, 0.147, 0.121, 670)
+            })
+          }
+          break
+        }
         if (id === 'horseman') {
           const { startup, active } = FIGHTERS.horseman.moves.ultimate
           this.note(bus, t, 'organ', 114, 0.238, 0.82, 323, 0.142, 0.57)
@@ -636,6 +1145,13 @@ class Mixer {
         chimes([79, 90], 0.009, 0.085, 0.52)
         break
       case 'explode':
+        if (id === 'cupid' || id === 'nature' || id === 'snowman' || id === 'nutcracker') {
+          accent(0.055)
+          const heavy = id === 'nutcracker'
+          air(2891, heavy ? 183 : 580, heavy ? 0.45 : 0.198, heavy ? 0.43 : 0.21)
+          thump(heavy ? 196 : 355, heavy ? 0.293 : 0.169, heavy ? 0.47 : 0.239)
+          break
+        }
         if (id === 'horseman') {
           air(3350, 275, 0.44, 0.644)
           thump(243, 0.317, 0.406)

@@ -1,7 +1,8 @@
 import './styles.css'
 import './online/styles.css'
 import { Pairing } from './online/pairing'
-import { Room } from './online/room'
+import { Room, type Hooks } from './online/room'
+import { Lineup, select } from './selection'
 import * as views from './views'
 import { prefs, save } from './preferences'
 import { Controls } from './input'
@@ -14,7 +15,7 @@ import { Brawler } from './sim/fighter'
 import { Match } from './sim/match'
 import { HZ, isArena } from './sim/rules'
 import { snowfall } from './snow'
-import type { Difficulty, FighterId, StageId } from './types'
+import type { Difficulty, FighterId, StageId, Mode } from './types'
 import type { Stage } from './visuals/scene'
 
 const ui = document.querySelector<HTMLElement>('#ui')!
@@ -40,7 +41,7 @@ type View =
 let view: View = 'home'
 let stack: View[] = []
 let local = false
-const fighters: [FighterId, FighterId] = ['santa', 'krampus']
+const lineup = new Lineup()
 let arena: StageId = 'workshop'
 let difficulty: Difficulty = 'normal'
 let stocks = 3
@@ -62,19 +63,38 @@ let bannerTicks = 0
 let accumulated = 0
 let lastTime = performance.now()
 let fps = 60
-let room: Room | undefined
+let room: views.Session | undefined
 let stalled = 0
 
-const pairing = new Pairing(render, notify, (channel, seat) => {
-  local = false
-  const session = new Room(seat, channel, {
+const pairing = new Pairing(
+  render,
+  notify,
+  (channel, seat) => {
+    local = false
+    const duel: Room = new Room(
+      seat,
+      channel,
+      sessionHooks(() => duel),
+    )
+    room = duel
+  },
+  (party) => {
+    local = false
+    room = party
+    party.attach(sessionHooks(() => party))
+  },
+)
+
+function sessionHooks(current: () => views.Session): Hooks {
+  return {
     change() {
+      const session = current()
       if (room !== session) return
       const phase = session.phase
       if (phase === 'handshake') return
       // A friend's lobby changes must not interrupt a local edit. A shared
       // resume always returns to the same round, including from the editor.
-      if (phase === 'lobby' && view === 'help') return
+      if (phase === 'lobby' && view === 'help' && stack.at(-1) === 'lobby') return
       if (phase === 'battle') {
         if (view === 'paused' || stack.at(-1) === 'paused') {
           stack = []
@@ -95,7 +115,7 @@ const pairing = new Pairing(render, notify, (channel, seat) => {
     },
     async prepare(next) {
       const renderer = await ensureStage()
-      if (room !== session) return
+      if (room !== current() || room.phase !== 'loading') return
       renderer.reset(next)
       renderer.draw(next, 0)
       match = next
@@ -104,10 +124,11 @@ const pairing = new Pairing(render, notify, (channel, seat) => {
       const ping = ui.querySelector('[data-ping]')
       if (ping) ping.textContent = ms + ' ms'
     },
-    close: leaveRoom,
-  })
-  room = session
-})
+    close(message) {
+      if (room === current()) leaveRoom(message)
+    },
+  }
+}
 
 function leaveRoom(message = '') {
   room?.close()
@@ -136,11 +157,11 @@ function page(target: View) {
     case 'online':
       return pairing.html()
     case 'lobby':
-      return views.select(false, room!.fighters, room!.arena, room!.stocks, difficulty, controls, room)
+      return select(false, lineup, room!.arena, room!.stocks, difficulty, controls, room)
     case 'loading':
-      return '<section class="veil"><div class="waiting" role="status">Loading both players…</div><button class="back" data-action="leave">Leave room</button></section>'
+      return '<section class="veil"><div class="waiting" role="status">Loading fighters…</div><button class="back" data-action="leave">Leave room</button></section>'
     case 'select':
-      return views.select(local, fighters, arena, stocks, difficulty, controls)
+      return select(local, lineup, arena, stocks, difficulty, controls)
     case 'settings':
       return views.settings()
     case 'credits':
@@ -150,10 +171,10 @@ function page(target: View) {
     case 'profile':
       return views.profile(model.id)
     case 'paused':
-      return views.pause(room?.arena ?? arena, room)
+      return views.pause(room?.arena ?? arena, room, match!.mode)
     case 'result': {
       const winner = match!.winner!
-      return views.result(winner, local, match!.fighters[winner].id, room)
+      return views.result(winner, local, match!.fighters[winner].id, match!.mode, match!.allies, room)
     }
     case 'battle':
       return ''
@@ -166,7 +187,7 @@ function render() {
   monitorPad = view === 'help' && editor.tab === 'padTab' ? monitor(ui, editor.player, controls) : undefined
   touch = undefined
   if (view === 'battle') {
-    hud = new HUD(ui, match!, local, controls, room)
+    hud = new HUD(ui, match!, local, controls, room, match!.humans)
     if (matchMedia('(pointer:coarse)').matches) {
       touch = new Touch()
       touch.attach(ui, room?.seat)
@@ -258,7 +279,11 @@ async function inspect(id: FighterId) {
   loading = true
   try {
     await ensureStage()
-    model = new Brawler(id, id === 'frost' || id === 'krampus' || id === 'leprechaun' ? 1 : 0, 1)
+    model = new Brawler(
+      id,
+      ['frost', 'krampus', 'leprechaun', 'reaper', 'turkey', 'nutcracker'].includes(id) ? 1 : 0,
+      1,
+    )
     angle = 0
     closeUp = false
     show('profile')
@@ -288,10 +313,14 @@ async function start() {
   btn.textContent = 'Loading…'
   try {
     const stage = await ensureStage()
+    const humans = lineup.humans(local, controls)
     const next = new Match({
-      fighters,
+      fighters: lineup.fighters,
       stage: arena,
-      cpu: local ? null : difficulty,
+      mode: lineup.mode,
+      allies: lineup.allies,
+      humans,
+      cpu: humans === lineup.fighters.length ? null : difficulty,
       stocks,
       seed: Math.floor(Math.random() * 0x7fffffff),
     })
@@ -306,14 +335,6 @@ async function start() {
   } finally {
     loading = false
   }
-}
-
-function chooseFighter(side: number, id: FighterId) {
-  const other = 1 - side
-  // A fighter already in play trades places with the current pick.
-  if (fighters[other] === id) fighters[other] = fighters[side]
-  fighters[side] = id
-  render()
 }
 
 function dispatch(b: HTMLButtonElement) {
@@ -334,12 +355,36 @@ function dispatch(b: HTMLButtonElement) {
     if (act === 'resume') return room.pause(false)
     if (act === 'restart') return room.again()
     if (act === 'choose') return room.choose()
-
+    if (act === 'copy') return pairing.click(act, ui)
+    if (act === 'allies' && 'mode' in room) return room.toggleAllies()
     if (act === 'stocks') return room.options(room.arena, (room.stocks % 5) + 1)
     if (act.startsWith('pick-')) return room.pick(act.slice(5) as FighterId)
   }
   if (b.dataset.model) return void inspect(b.dataset.model as FighterId)
-  if (b.dataset.fighter) return chooseFighter(Number(b.dataset.side), b.dataset.fighter as FighterId)
+  if (view === 'select') {
+    if (b.dataset.fighter) {
+      lineup.pick(Number(b.dataset.side), b.dataset.fighter as FighterId)
+      return render()
+    }
+    if (act.startsWith('seat-')) {
+      lineup.active = Number(act.slice(5))
+      return render()
+    }
+    if (act.startsWith('mode-')) {
+      lineup.setMode(act.slice(5) as Mode)
+      return render()
+    }
+    if (act === 'humans') {
+      const max = Math.min(controls.capacity(), lineup.fighters.length)
+      if (max === 2) return notify('Connect a controller for each player after P2.')
+      lineup.localPlayers = lineup.localPlayers >= max ? 2 : lineup.localPlayers + 1
+      return render()
+    }
+    if (act === 'allies') {
+      lineup.allies = !lineup.allies
+      return render()
+    }
+  }
   switch (act) {
     case 'back':
       return back()
@@ -351,6 +396,7 @@ function dispatch(b: HTMLButtonElement) {
     case 'solo':
     case 'local':
       local = act === 'local'
+      lineup.active = 0
       return show('select')
     case 'turnLeft':
     case 'turnRight':
@@ -493,43 +539,46 @@ function focus(el: HTMLElement) {
   el.focus({ preventScroll: true })
   el.scrollIntoView({ block: 'nearest' })
 }
-// Left/right scans the roster. Down and confirm advance from P1 to rival to arena.
+// Left/right cycles a group, up/down jumps to the current choice in another group.
 function navigateRoster(cmd: 'left' | 'right' | 'up' | 'down', current?: HTMLElement) {
-  let target: string | undefined
-  const horizontal = cmd === 'left' || cmd === 'right'
-  const side = Number(current?.dataset.side ?? 0)
-  if (!current || current.dataset.fighter) {
-    if (horizontal) {
-      const ids = views.roster
-      const slot = ids.indexOf((current?.dataset.fighter as FighterId) || fighters[side])
-      const pick = ids[(slot + (cmd === 'left' ? -1 : 1) + ids.length) % ids.length]
-      target = `[data-side="${side}"][data-fighter="${pick}"]`
-    } else if (cmd === 'down') {
-      target = !current
-        ? '.fighter[aria-pressed=true]'
-        : side === 0
-          ? '.pick.p2[aria-pressed=true]'
-          : '.venue[aria-pressed=true]'
-    } else if (side === 1) target = '.fighter[aria-pressed=true]'
-    else target = `[data-model="${current?.dataset.fighter ?? fighters[0]}"]`
-  } else if (current.dataset.model) {
-    if (horizontal) {
-      const ids = views.roster
-      const slot = ids.indexOf(current.dataset.model as FighterId)
-      target = `[data-model="${ids[(slot + (cmd === 'left' ? -1 : 1) + ids.length) % ids.length]}"]`
-    } else
-      target =
-        cmd === 'up' ? '[data-action=back]' : `[data-side="0"][data-fighter="${current.dataset.model}"]`
-  } else if (current.matches('.venue,.choice')) {
-    if (cmd === 'up') target = '.pick.p2[aria-pressed=true]'
-    if (cmd === 'down') target = '.gold'
-  } else if (current.classList.contains('gold') && cmd === 'up') {
-    target = '.venue[aria-pressed=true]'
+  const groups = [
+    '.matchBar button',
+    '.modelButton',
+    '.fighter',
+    '.pick.p2',
+    'button.seat',
+    '.venue',
+    '.gold',
+    '.hint button',
+    '.back, .tools button',
+  ]
+    .map((selector) => [...ui.querySelectorAll<HTMLButtonElement>(selector)].filter((b) => !b.disabled))
+    .filter((row) => row.length)
+  const focused = current instanceof HTMLButtonElement ? current : undefined
+  const direction = cmd === 'left' || cmd === 'up' ? -1 : 1
+  const fighters = groups.find((row) => row[0].matches('.fighter'))!
+  const selected = (row: HTMLButtonElement[]) =>
+    row.find((b) => b.getAttribute('aria-pressed') === 'true') ?? row[0]
+  const row = (focused && groups.find((r) => r.includes(focused))) || fighters
+  let next = selected(row)
+  if (cmd === 'left' || cmd === 'right') {
+    const col = row.indexOf(focused ?? next)
+    next = row[(col + direction + row.length) % row.length]
+  } else if (!focused) {
+    next = cmd === 'up' ? selected(groups[0]) : selected(fighters)
+  } else {
+    const dest = groups[(groups.indexOf(row) + direction + groups.length) % groups.length]
+    const id = focused.dataset.fighter ?? focused.dataset.model
+    next =
+      dest.find(
+        (b) =>
+          id &&
+          (b.dataset.model === id ||
+            (b.classList.contains('fighter') && focused.dataset.model === b.dataset.fighter)),
+      ) ?? selected(dest)
   }
-  if (!target) return false
-  focus(ui.querySelector<HTMLElement>(target)!)
+  focus(next)
   sound.play('hover')
-  return true
 }
 function navigate(cmd: NonNullable<ReturnType<Controls['menu']>>) {
   if (loading) return
@@ -547,8 +596,8 @@ function navigate(cmd: NonNullable<ReturnType<Controls['menu']>>) {
     return
   }
   const selector = usingPad
-    ? 'button:not(:disabled):not([data-action=bind]), input'
-    : 'button:not(:disabled), input'
+    ? 'button:not(:disabled):not([data-action=bind]), input:not([tabindex="-1"])'
+    : 'button:not(:disabled), input:not([tabindex="-1"])'
   const items = [...ui.querySelectorAll<HTMLElement>(selector)]
   const index = items.findIndex((e) => e === document.activeElement)
   const current = items[index]
@@ -564,10 +613,17 @@ function navigate(cmd: NonNullable<ReturnType<Controls['menu']>>) {
         const replacement = [...ui.querySelectorAll<HTMLButtonElement>('button')].find(
           (n) => n.dataset.action === btn.dataset.action && n.dataset.action !== 'back',
         )
-        if (btn.dataset.side === '0') focus(ui.querySelector<HTMLElement>('.pick.p2[aria-pressed=true]')!)
-        else if (btn.dataset.side === '1') focus(ui.querySelector<HTMLElement>('.venue[aria-pressed=true]')!)
-        else if (btn.classList.contains('venue')) focus(ui.querySelector<HTMLElement>('.gold')!)
-        else if (replacement) focus(replacement)
+        const advance = btn.classList.contains('venue')
+          ? '.gold'
+          : btn.dataset.side === '1'
+            ? '.venue[aria-pressed=true]'
+            : btn.classList.contains('seat') || (btn.dataset.side !== undefined && lineup.mode !== 'duel')
+              ? '.fighter[aria-pressed=true]'
+              : btn.dataset.side === '0'
+                ? '.pick.p2[aria-pressed=true]'
+                : null
+        const next = (advance && ui.querySelector<HTMLElement>(advance)) || replacement
+        if (next) focus(next)
       }
     }
     return
@@ -581,18 +637,7 @@ function navigate(cmd: NonNullable<ReturnType<Controls['menu']>>) {
     current.dispatchEvent(new Event('input', { bubbles: true }))
     return
   }
-  if (view === 'select' && navigateRoster(cmd, current)) return
-  if (view === 'lobby' && (cmd === 'up' || cmd === 'down')) {
-    const pick = ui.querySelector<HTMLElement>('.fighter[aria-pressed=true]')!
-    const stage = ui.querySelector<HTMLElement>('.venue[aria-pressed=true]:enabled')
-    const ready = ui.querySelector<HTMLElement>('[data-action=ready]')!
-    const rows = [pick, ...(stage ? [stage] : []), ready, ui.querySelector<HTMLElement>('.back')!]
-    const active = current?.matches('.fighter') ? pick : current?.matches('.choice,.venue') ? stage : current
-    const position = active ? rows.indexOf(active) : -1
-    focus(rows[(position + (cmd === 'up' ? -1 : 1) + rows.length) % rows.length])
-    sound.play('hover')
-    return
-  }
+  if (view === 'select' || view === 'lobby') return navigateRoster(cmd, current)
   const step = cmd === 'up' || cmd === 'left' ? -1 : 1
   const next =
     index < 0
@@ -661,7 +706,7 @@ function step(game: Match, stage: Stage) {
       if (countdown) hud.announce(String(countdown / HZ))
       else {
         announce('Fight!', 34)
-        const inputs = controls.sample(local) // consume taps made during the countdown
+        const inputs = controls.sample(local, room ? 1 : game.humans) // consume taps made during the countdown
         touch?.sample(inputs[0])
       }
     }
@@ -677,7 +722,7 @@ function step(game: Match, stage: Stage) {
   }
   if (room) {
     const advanced = room.step(() => {
-      const input = controls.sample(false)[0]
+      const input = controls.sample(false, 1)[0]
       touch?.sample(input)
       return input
     })
@@ -689,7 +734,7 @@ function step(game: Match, stage: Stage) {
     if (stalled >= 42) hud.announce('')
     stalled = 0
   } else {
-    const inputs = controls.sample(local)
+    const inputs = controls.sample(local, game.humans)
     touch?.sample(inputs[0])
     game.step(inputs)
   }
@@ -704,10 +749,22 @@ function step(game: Match, stage: Stage) {
   if (game.winner !== null) {
     ending = 76
     announce('K.O.!', 75)
-    sound.track(local || game.winner === (room?.seat ?? 0) ? 'victory' : 'defeat')
+    sound.track(
+      local || views.won(game.winner, room?.seat ?? 0, game.mode, game.allies) ? 'victory' : 'defeat',
+    )
   } else if (knockouts) {
-    const sudden = knockouts === 2 && game.fighters.every((f) => f.spawnDamage > 0)
-    announce(sudden ? 'Sudden death!' : knockouts === 2 ? 'Double K.O.!' : 'K.O.!', 45, true)
+    const sudden = knockouts > 1 && game.fighters.every((f) => !f.stocks || f.spawnDamage > 0)
+    announce(
+      sudden
+        ? 'Sudden death!'
+        : knockouts === 2
+          ? 'Double K.O.!'
+          : knockouts > 2
+            ? `${knockouts}× K.O.!`
+            : 'K.O.!',
+      45,
+      true,
+    )
   }
 }
 

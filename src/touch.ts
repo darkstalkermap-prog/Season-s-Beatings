@@ -1,8 +1,7 @@
 import type { Input } from './types'
 import { touchPads } from './touchSettings'
 
-// Touch supplements the local keyboard and controller. The online guest
-// sends this same combined input to P2.
+// Touch supplements local P1 input. Online it follows this device's seat.
 export class Touch {
   private pressed = new Map<number, keyof Input>()
   private tapped = new Set<keyof Input>()
@@ -13,6 +12,8 @@ export class Touch {
     host.insertAdjacentHTML('beforeend', touchPads())
     const root = host.lastElementChild as HTMLElement
     root.dataset.seat = String(seat)
+    host.querySelector('.hud .touchSeat')?.classList.remove('touchSeat')
+    host.querySelectorAll('.hud .status')[seat]?.classList.add('touchSeat')
     root.addEventListener('pointerdown', (e) => {
       const button = (e.target as Element).closest('button')
       if (!button) return

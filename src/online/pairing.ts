@@ -1,19 +1,21 @@
 import { Link } from './peer'
 import { Direct } from './direct'
-import { button, tag } from '../views'
+import { button, tag, modeNames } from '../views'
 import { icon } from '../icons'
 import type { Seat } from './room'
+import type { Mode as MatchMode } from '../types'
+import { inviteCode, inviteLink, inviteMode, makeCode, partyModes } from './invites'
+import { PartyRoom } from './party'
 
-const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const codeSize = 12
-export function inviteCode(input: string) {
-  const clean = input.trim().split('#join=').at(-1)!.toUpperCase().replace(/[\s-]/g, '')
-  return clean.length === codeSize && [...clean].every((c) => alphabet.includes(c)) ? clean : ''
-}
+export { inviteCode }
 
-function makeCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(codeSize))
-  return Array.from(bytes, (n) => alphabet[n % 32]).join('')
+const modes: MatchMode[] = ['duel', ...partyModes]
+const labels: Record<MatchMode, string> = {
+  duel: '1 vs 1',
+  '2v2': '2 vs 2',
+  '4v4': '4 vs 4',
+  ffa4: '4-player free-for-all',
+  ffa8: '8-player free-for-all',
 }
 
 function escape(text: string) {
@@ -26,10 +28,12 @@ function escape(text: string) {
 
 type Mode = 'menu' | 'hosting' | 'busy' | 'manual' | 'offer' | 'answer'
 
-/** Own exactly one connection attempt. Room owns the open channel, but keep
- * the underlying peer alive until the user leaves or the channel closes. */
+/** Keep signaling alive for a party invite, or retain the underlying peer
+ * for a single duel channel until the player leaves. */
 export class Pairing {
   private mode: Mode = 'menu'
+  private matchMode: MatchMode = 'duel'
+  private party?: PartyRoom
   private message = ''
   private note = ''
   private code = ''
@@ -43,6 +47,7 @@ export class Pairing {
     private render: () => void,
     private notify: (s: string) => void,
     private connected: (channel: RTCDataChannel, seat: Seat) => void,
+    private enterParty?: (session: PartyRoom) => void,
   ) {}
 
   invitation() {
@@ -50,6 +55,7 @@ export class Pairing {
     if (!location.hash.startsWith('#join=')) return false
     this.reset()
     this.code = code
+    this.matchMode = inviteMode(code)
     if (!code) this.note = 'This invite looks incomplete. Ask for another link.'
     try {
       history.replaceState(null, '', location.pathname + location.search)
@@ -62,6 +68,9 @@ export class Pairing {
   reset(message = '') {
     this.attempt++
     window.clearTimeout(this.timer)
+    this.party?.close()
+    this.party = undefined
+    this.matchMode = 'duel'
     this.link?.close()
     this.link = undefined
     this.mode = 'menu'
@@ -83,6 +92,7 @@ export class Pairing {
   }
 
   private fail = (message: string) => {
+    if (this.party) return this.party.fail(message)
     this.reset(message)
     this.render()
   }
@@ -96,20 +106,29 @@ export class Pairing {
   }
 
   private auto(host: boolean, value: string) {
-    const code = host ? makeCode() : inviteCode(value)
-    if (!code) return this.notify('Enter the 12-character code or paste an invite link.')
+    const code = host ? makeCode(this.matchMode) : inviteCode(value)
+    if (!code) return this.notify('Enter the complete room code or paste an invite link.')
+    const mode = inviteMode(code)
+    if (mode !== 'duel' && !this.enterParty) return this.fail('Update the game to join this party.')
     this.reset()
     this.code = code
+    this.matchMode = mode
     this.seat = host ? 0 : 1
     this.show('busy', host ? 'Creating your room…' : 'Joining your friend…')
-    this.link = new Link(this.opened, this.fail)
+    const openParty = (channel?: RTCDataChannel) => {
+      if (mode === 'duel') return
+      this.party = new PartyRoom(mode, code, inviteLink(code), channel)
+      this.enterParty!(this.party)
+    }
+    this.link = new Link((channel) => {
+      if (mode === 'duel') this.opened(channel)
+      else if (host) this.party?.accept(channel)
+      else openParty(channel)
+    }, this.fail)
     if (host)
       this.link.host(code, () => {
-        const url =
-          location.protocol === 'file:'
-            ? 'https://darkstalkermap-prog.github.io/Season-s-Beatings/'
-            : location.origin + location.pathname
-        this.output = url + '#join=' + code
+        if (mode !== 'duel') return openParty()
+        this.output = inviteLink(code)
         this.show('hosting')
       })
     else this.link.join(code)
@@ -168,6 +187,17 @@ export class Pairing {
 
   click(action: string, ui: HTMLElement) {
     const value = ui.querySelector<HTMLInputElement>('[data-code]')?.value.trim() ?? ''
+    if (action.startsWith('mode-') && this.mode === 'menu') {
+      const mode = modes.find((item) => action === 'mode-' + item)
+      if (mode && mode !== this.matchMode) {
+        this.matchMode = mode
+        this.render()
+        const input = ui.querySelector<HTMLInputElement>('[data-code]')
+        if (input) input.value = value
+        ui.querySelector<HTMLButtonElement>(`[data-action="mode-${mode}"]`)?.focus({ preventScroll: true })
+      }
+      return
+    }
     switch (action) {
       case 'host':
       case 'join':
@@ -198,6 +228,19 @@ export class Pairing {
       label: string,
     ) => `<div class="share"><input data-invite aria-label="${label}" readonly value="${escape(this.output)}"/>
         <button data-action="copy">${icon('copy')} ${label}</button></div>`
+    const selector = () =>
+      this.enterParty
+        ? `
+      <div class="roomModes" role="group" aria-label="Room format">
+        ${modes
+          .map(
+            (mode) => `<button data-action="mode-${mode}" aria-pressed="${mode === this.matchMode}"
+          title="${labels[mode]}" aria-label="${labels[mode]}">${modeNames[mode]}</button>`,
+          )
+          .join('')}
+      </div>
+      <p class="roomGuide">${this.matchMode === 'duel' ? 'Invite a friend to a private duel.' : 'Invite friends. CPUs fill empty seats.'}</p>`
+        : ''
     const body = () => {
       switch (this.mode) {
         case 'busy':
@@ -218,15 +261,15 @@ export class Pairing {
           ${copy('Copy reply')}<div class="waiting" role="status">Waiting for the host</div>`
         case 'menu':
           return `${this.note ? `<p class="room-error" role="alert">${escape(this.note)}</p>` : ''}
-          ${this.code ? '' : button('host', 'Create room', 'people', true) + '<div class="or">or</div>'}
+          ${this.code ? '' : selector() + button('host', 'Create room', 'people', true) + '<div class="or">or</div>'}
           ${entry(this.code ? 'You’ve been invited!' : 'Have a room code?', 'join', 'Join room')}
-          <button class="link" data-action="manual">Manual connection</button>`
+          <button class="link" data-action="manual">${this.matchMode === 'duel' ? 'Manual connection' : 'Manual 1v1 connection'}</button>`
       }
     }
     return `<section class="veil"><div class="panel pairing">
-      ${tag('Private match · 1 vs 1')}<h1>${manual ? 'Manual connection' : 'Online Versus'}</h1>
+      ${tag('Private match · ' + labels[this.matchMode])}<h1>${manual ? 'Manual connection' : 'Online Versus'}</h1>
       ${body()}
-      <p class="privacy">Play with someone you trust. ${manual ? 'Codes contain network details.' : 'PeerJS connects your browsers.'} WebRTC may share your IP address with the other player.</p></div>
+      <p class="privacy">Only play with people you trust. ${manual ? 'Codes contain network details.' : 'PeerJS connects your browsers.'} WebRTC may share your IP address with ${this.matchMode === 'duel' ? 'the other player' : 'the host or guests'}.</p></div>
       <button class="back" data-action="back">${icon('back')} ${this.mode === 'menu' ? 'Back' : 'Cancel'}</button></section>`
   }
 }

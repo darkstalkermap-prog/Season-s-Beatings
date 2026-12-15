@@ -4,15 +4,15 @@ import type { FighterId, StageId, Input } from '../types'
 import { Rollback } from './rollback'
 
 export type Seat = 0 | 1
-type Phase = 'handshake' | 'lobby' | 'loading' | 'battle' | 'paused' | 'result'
-type Hooks = {
+export type Phase = 'handshake' | 'lobby' | 'loading' | 'battle' | 'paused' | 'result'
+export type Hooks = {
   change: () => void
   prepare: (match: Match) => Promise<void>
   latency: (ms: number) => void
   close: (message: string) => void
 }
 
-const protocol = 'seasons-6'
+export const protocol = 'seasons-7'
 const incompatible = 'Different game versions. Both players should refresh and try a new room.'
 const dropped = 'Connection lost. Create a new room to play again.'
 const whole = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0

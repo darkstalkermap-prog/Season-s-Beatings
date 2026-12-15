@@ -224,6 +224,7 @@ function starfield() {
     c.fill()
   }
   const texture = new T.CanvasTexture(page)
+  texture.wrapS = T.MirroredRepeatWrapping
   texture.colorSpace = T.SRGBColorSpace
   return texture
 }
@@ -235,7 +236,7 @@ export function aurora(clock: Clock) {
     vertexShader: `
       varying vec2 p;
       void main(){
-        p=(modelMatrix*vec4(position,1.)).xy;
+        p=position.xy;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `
@@ -253,7 +254,9 @@ export function aurora(clock: Clock) {
       }
       void main(){
         vec2 tc=vec2(p.x/80.+.5, p.y/40.+.35);
-        vec3 color=texture2D(sky,tc).rgb;
+        // A very wide battle can expose the texture boundary. Fade the last
+        // few rows into clear night so edge stars never smear across the sky.
+        vec3 color=mix(texture2D(sky,tc).rgb,vec3(.002,.004,.035),smoothstep(.94,1.,tc.y));
         float t=clock*.17;
         float a=ribbon(p.x+p.y*.094,p.y-5.4,t);
         float b=ribbon(-12.-p.x+.22*p.y,p.y-8.6,-t*.79);

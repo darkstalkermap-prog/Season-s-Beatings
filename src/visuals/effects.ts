@@ -8,12 +8,13 @@ import {
   isAttack,
   isShot,
   PROJECTILE_CAPACITY,
-  STAGES,
+  layoutFor,
   VOLLEY,
   type Move,
 } from '../sim/rules'
 import type { Fighter, FighterId, GameState, MatchEvent, Projectile } from '../types'
-import { createSteeds } from './midnightRide'
+import { playerColor } from '../players'
+import { createSteed } from './midnightRide'
 import { Sculpt } from './sculpt'
 import { WorkshopMesh } from './workshopMesh'
 
@@ -38,6 +39,14 @@ const accent: Record<FighterId, number> = {
   frost: ice,
   horseman: 0xff721a,
   leprechaun: gold,
+  cupid: rose,
+  time: 0xffdc67,
+  ginger: 0xff8052,
+  reaper: 0xae71ff,
+  nature: 0x7eff58,
+  turkey: 0xff9221,
+  snowman: 0xc6ffff,
+  nutcracker: 0xffce3b,
 }
 const secondary: Record<FighterId, number> = {
   santa: cherry,
@@ -46,6 +55,14 @@ const secondary: Record<FighterId, number> = {
   frost: glacier,
   horseman: violet,
   leprechaun: emerald,
+  cupid: 0xffdac7,
+  time: 0x53eeff,
+  ginger: 0xff335e,
+  reaper: 0x53ffe7,
+  nature: 0xff6ebb,
+  turkey: 0xf7324d,
+  snowman: glacier,
+  nutcracker: cherry,
 }
 const clamp = (t: number) => min(1, max(0, t))
 
@@ -84,6 +101,75 @@ function makeCoin() {
       m.ball(0xffff69, 0.1 * cos(a), 0.1 * sin(a), side * 0.093, 0.076, 0.076, 0.013, false)
     }
   }
+  return m.mesh()
+}
+
+function makeHeart() {
+  const contour = new T.Shape()
+  contour.moveTo(0, -0.34)
+  contour.bezierCurveTo(-0.1, -0.25, -0.43, -0.06, -0.33, 0.182)
+  contour.bezierCurveTo(-0.246, 0.38, -0.089, 0.301, 0, 0.156)
+  contour.bezierCurveTo(0.089, 0.301, 0.246, 0.38, 0.33, 0.182)
+  contour.bezierCurveTo(0.43, -0.06, 0.1, -0.25, 0, -0.34)
+  const gem = new T.ExtrudeGeometry(contour, {
+    depth: 0.15,
+    bevelThickness: 0.05,
+    bevelSize: 0.035,
+    bevelSegments: 2,
+    curveSegments: 8,
+  })
+  const { position, normal } = gem.attributes
+  const color = new T.BufferAttribute(new Float32Array(position.count * 3), 3)
+  const tint = new T.Color()
+  for (let i = 0; i < position.count; i++) {
+    const front = normal.getZ(i) > 0.975
+    tint.setHex(front ? 0xff165f : normal.getY(i) > 0.26 ? 0xffd1a6 : 0x9d1343)
+    if (front) tint.g += 0.14 * (position.getY(i) + 0.3)
+    color.setXYZ(i, tint.r, tint.g, tint.b)
+  }
+  gem.setAttribute('color', color)
+  return new T.Mesh(gem, new T.MeshBasicMaterial({ vertexColors: true }))
+}
+
+function makeSeed() {
+  const m = new Sculpt()
+  m.ball(0xc25112, [0, -0.057, 0], [0.26, 0.297, 0.254])
+  m.ball(0xffbc3b, [-0.055, -0.064, 0.064], [0.231, 0.28, 0.226])
+  m.ball(0x81382c, [0, 0.141, 0], [0.293, 0.147, 0.287])
+  m.tuft(0x24a234, [
+    [0, 0.21, 0, 0.049],
+    [0, 0.324, 0, 0.04],
+    [0.17, 0.46, 0, 0],
+  ])
+  for (const side of [-1, 1])
+    m.tuft(side > 0 ? emerald : 0xb6ff50, [
+      [0, 0.283, 0.014, 0.03],
+      [side * 0.113, 0.385, 0.028, 0.105],
+      [side * 0.303, 0.451, 0, 0],
+    ])
+  m.ball(0xffffa4, [-0.123, -0.038, 0.284], [0.034, 0.086, 0.017], -0.31)
+  return new T.Mesh(m.bake(), new T.MeshBasicMaterial({ vertexColors: true }))
+}
+
+function makeSnowball() {
+  const m = new WorkshopMesh()
+  m.ball(0x71bcff, 0, 0, 0, 0.35)
+  m.ball(0xdaffff, -0.02, 0.04, 0.008, 0.327)
+  for (let i = 0; i < 13; i++) {
+    const t = i * 2.4
+    const d = (i / 13) * 0.269
+    m.ball(i % 3 === 0 ? 0xbce9ff : white, cos(t) * d, sin(t) * d, 0.283 - 1.8 * d * d, 0.103)
+  }
+  return m.mesh()
+}
+
+function makeCannon() {
+  const m = new WorkshopMesh()
+  m.ball(0x1b1a48, 0, 0, 0, 0.355)
+  m.ring(gold, 0, 0, 0.186, 0.272, 0.039)
+  m.ring(0xff461e, 0, 0, 0.233, 0.237, 0.028)
+  m.star(0xffda50, 0, 0, 0.344, 0.225)
+  m.star(white, 0, 0, 0.382, 0.123)
   return m.mesh()
 }
 
@@ -198,8 +284,8 @@ function makeChains() {
 /** All transient gradients, trails and sparks share one draw call. Keep the
  * index buffer static and upload only the occupied vertex range each frame. */
 class Strokes {
-  private positions = new T.BufferAttribute(new Float32Array(2048 * 4 * 3), 3).setUsage(T.DynamicDrawUsage)
-  private colors = new T.BufferAttribute(new Float32Array(2048 * 4 * 4), 4).setUsage(T.DynamicDrawUsage)
+  private positions = new T.BufferAttribute(new Float32Array(8192 * 4 * 3), 3).setUsage(T.DynamicDrawUsage)
+  private colors = new T.BufferAttribute(new Float32Array(8192 * 4 * 4), 4).setUsage(T.DynamicDrawUsage)
   private color = new T.Color()
   private cursor = 0
   readonly mesh = new T.Mesh(
@@ -331,16 +417,21 @@ export class Effects {
     shard: makeShard(),
     pumpkin: makePumpkin(),
     coin: makeCoin(),
+    heart: makeHeart(),
+    seed: makeSeed(),
+    snowball: makeSnowball(),
+    cannon: makeCannon(),
   }
   private festivalEgg = makeEgg(0x18ed9e, 0xc563ff)
   private projectiles: T.Mesh[] = Array.from({ length: PROJECTILE_CAPACITY }, () =>
     this.shapes.present.clone(),
   )
-  private sleighs = [makeSleigh()]
-  private chains = [makeChains()]
-  private steeds = createSteeds()
+  // Roster picks are unique. Whichever seat is using the move gets its prop.
+  private sleigh = makeSleigh()
+  private chains = makeChains()
+  private steed = createSteed()
   private next = 0
-  private pool: Puff[] = Array.from({ length: 128 }, () => ({
+  private pool: Puff[] = Array.from({ length: 256 }, () => ({
     type: 'spark',
     x: 0,
     y: 0,
@@ -353,15 +444,7 @@ export class Effects {
   }))
 
   constructor() {
-    this.sleighs.push(this.sleighs[0].clone())
-    this.chains.push(this.chains[0].clone())
-    this.root.add(
-      this.strokes.mesh,
-      ...this.projectiles,
-      ...this.sleighs,
-      ...this.chains,
-      ...this.steeds.map((s) => s.root),
-    )
+    this.root.add(this.strokes.mesh, ...this.projectiles, this.sleigh, this.chains, this.steed.root)
     this.reset()
   }
 
@@ -451,7 +534,7 @@ export class Effects {
         count = actor.id === 'santa' ? 24 : 18
         break
       case 'ko': {
-        const stage = STAGES[state.stage]
+        const stage = layoutFor(state.stage, state.fighters.length)
         power = 2.44
         count = 32
         tint = actor.id === 'santa' ? ice : accent[actor.id]
@@ -612,16 +695,147 @@ export class Effects {
     }
   }
 
-  private fighter(f: Fighter, index: number, time: number, reduced: boolean) {
+  // The outer circle always shows the true radius. Keep the patterned fill
+  // behind the combatants so an opponent can still read the caster's pose.
+  private holidayBurst(f: Fighter, move: Move, active: number, weight: number, reduced: boolean) {
+    const s = this.strokes
+    const { x, id, frame } = f
+    const y = f.y + 1,
+      r = move.reach
+    const color = accent[id],
+      detail = secondary[id]
+    const wind = clamp(frame / move.startup)
+    const pulse = clamp((active + 1) / 4)
+    const fade = (0.42 + 0.58 * wind) * weight
+    const turn = reduced ? 0 : frame * 0.057
+    s.arc(x, y, -0.67, r, 0.115 + 0.32 * pulse, color, fade)
+    if (id === 'time') {
+      // A twelve-hour dial with hands that sweep apart at the instant of impact.
+      s.arc(x, y, -0.62, r * 0.88, 0.081, detail, 0.85 * fade)
+      for (let i = 0; i < 12; i++) {
+        const a = (i * PI) / 6
+        const dx = cos(a) * r,
+          dy = sin(a) * r
+        s.streak(
+          x + dx * 0.88,
+          y + dy * 0.88,
+          -0.54,
+          dx * 0.076,
+          dy * 0.076,
+          i % 3 ? 0.065 : 0.159,
+          i % 3 ? white : gold,
+          fade,
+        )
+      }
+      for (let i = 0; i < 2; i++) {
+        const a = PI / 2 + (i === 0 ? 0.38 - turn : 1.3 + turn * 3)
+        const dx = cos(a) * r * (i === 0 ? 0.355 : 0.425),
+          dy = sin(a) * r * (i === 0 ? 0.355 : 0.425)
+        s.streak(x + dx, y + dy, -0.59, dx, dy, i === 0 ? 0.159 : 0.114, i === 0 ? gold : detail, fade)
+      }
+      if (pulse) s.arc(x, y, -0.54, r * pulse, 0.42, detail, weight)
+      return
+    }
+    if (!pulse) return
+    const bloom = r * pulse
+    s.arc(x, y, -0.64, bloom, 0.53, detail, weight)
+    if (reduced) return
+    if (id === 'nature') {
+      // A layered flower with small contrasting buds on the tips.
+      for (let i = 0; i < 9; i++) {
+        const a = turn * 0.32 + (TAU * i) / 9,
+          dx = bloom * cos(a),
+          dy = bloom * sin(a)
+        s.arc(x + dx * 0.66, y + dy * 0.66, -0.82, bloom * 0.269, 0.46, i % 2 ? mint : color, weight * 0.81)
+        s.streak(x + dx * 0.58, y + dy * 0.58, -0.63, dx * 0.27, dy * 0.27, 0.24, emerald, weight)
+        this.glint(x + dx * 0.92, y + dy * 0.92, 0.29, detail, weight)
+      }
+    } else if (id === 'ginger') {
+      // Two bands of alternating peppermint stripes and flying sugar crystals.
+      for (let i = 0; i < 18; i++) {
+        const a = turn + (i * TAU) / 18
+        s.arc(x, y, -0.59, bloom * 0.94, 0.6, i % 2 ? white : detail, weight, a, 0.277, 1, true)
+        s.arc(x, y, -0.6, bloom * 0.78, 0.9, i % 2 ? detail : white, 0.82 * weight, a + 0.17, 0.31, 1, true)
+        this.glint(x + bloom * 0.62 * cos(a), y + bloom * 0.62 * sin(a), 0.225, i % 3 ? gold : mint, weight)
+      }
+    } else {
+      // The turkey's fan unfurls into a circle of long, banded plumes.
+      for (let i = 0; i < 17; i++) {
+        const a = PI * 0.5 + (((i - 8) * TAU) / 17) * pulse
+        const dx = bloom * cos(a),
+          dy = bloom * sin(a)
+        s.streak(
+          x + dx * 0.61,
+          y + dy * 0.61,
+          -0.7,
+          dx * 0.34,
+          dy * 0.34,
+          0.41,
+          i % 2 ? color : detail,
+          0.87 * weight,
+        )
+        s.streak(x + dx * 0.75, y + dy * 0.75, -0.61, dx * 0.18, dy * 0.18, 0.124, white, weight)
+        s.arc(x, y, -0.55, bloom * 0.83, 0.263, gold, weight, a - 0.084, 0.168, 1, true)
+      }
+    }
+  }
+
+  private chargeTrail(f: Fighter, active: number, weight: number) {
+    const { x, id, facing } = f
+    const s = this.strokes
+    const y = f.y + 1
+    const color = accent[id],
+      detail = secondary[id]
+    if (id === 'reaper') {
+      // Offset ghostly scythe crescents peel off behind the charge.
+      for (let i = 0; i < 4; i++) {
+        const t = (active * 0.096 + i / 4) % 1
+        const u = x - facing * (0.46 + t * 3.6)
+        s.arc(
+          u,
+          y,
+          -0.46,
+          0.55 + t,
+          0.42,
+          i % 2 ? color : detail,
+          weight * (1 - t),
+          facing > 0 ? 1.99 : -1.15,
+          2.3,
+          1.14,
+          true,
+        )
+      }
+    } else if (id === 'nutcracker' || id === 'turkey' || id === 'ginger') {
+      for (let i = 0; i < 9; i++) {
+        const t = (active * 0.097 + i / 9) % 1
+        const u = x - facing * (0.51 + 2.1 * t),
+          v = y + ((i % 3) - 1) * 0.53 + 0.227 * sin(i + 4 * t)
+        const opacity = weight * (1 - t)
+        if (id === 'nutcracker') this.glint(u, v, 0.36, i % 2 ? gold : white, opacity)
+        else if (id === 'ginger') {
+          const a = 2 * PI * t
+          s.streak(
+            u,
+            v,
+            -0.31,
+            0.16 * cos(a),
+            0.16 * sin(a),
+            0.093,
+            i % 3 === 2 ? mint : i % 3 ? detail : white,
+            opacity,
+          )
+        } else s.streak(u, v, -0.31, 0.31 * facing, -0.214, 0.104, i % 2 ? detail : gold, opacity)
+      }
+    }
+  }
+
+  private fighter(f: Fighter, time: number, reduced: boolean) {
     const { action, frame, facing, x } = f
     const y = f.y + 1
     const s = this.strokes
     const santa = f.id === 'santa'
     const glow = accent[f.id]
-    const sleigh = this.sleighs[index]
-    const chains = this.chains[index]
-    const steed = this.steeds[index]
-    sleigh.visible = chains.visible = steed.root.visible = false
+    const { sleigh, chains, steed } = this
     this.status(f, time, reduced)
     if (action === 'block') {
       // Rim-lit bubble with an asymmetric glint on the defending side.
@@ -679,6 +893,8 @@ export class Effects {
     const forward = facing > 0 ? 0 : PI
     if (move.kind === 'burst') {
       if (f.id === 'frost') return this.frostBurst(f, move, active, weight, reduced)
+      if (f.id !== 'krampus' && f.id !== 'leprechaun')
+        return this.holidayBurst(f, move, active, weight, reduced)
       if (f.id === 'leprechaun') return this.luckBurst(f, move, active, weight, reduced)
       const radius = move.reach
       const wind = frame / move.startup
@@ -700,7 +916,7 @@ export class Effects {
       return
     }
     if (isShot(move.kind)) {
-      const volley = action === 'ultimate' && move.kind === 'egg'
+      const volley = action === 'ultimate' && move.kind !== 'coin'
       const coins = move.kind === 'coin'
       let power = active < 0 ? frame / move.startup : 0
       if (volley && active >= 0) power = (1 - (active % VOLLEY.interval) / VOLLEY.interval) * weight
@@ -709,13 +925,15 @@ export class Effects {
       if (power)
         this.glint(hand, y + (move.kind === 'shard' ? 0.38 : 0.16), power * (volley ? 0.8 : 0.45), glow, 0.94)
       if (volley && !reduced) {
-        // A spinning rosette pulses with each launch in the five-egg volley.
+        // A spinning rosette pulses with each launch in the volley.
         const spin = frame * 0.082
         for (let i = 0; i < 8; i++) {
           const a = spin + (i * TAU) / 8
           const r = 1.2 + 0.25 * power
-          s.arc(x, y, -0.6, r, 0.23, i % 2 ? mint : rose, 0.92 * weight, a, 0.61, 1, true)
-          this.glint(x + r * cos(a), y + r * sin(a), 0.16, gold, weight)
+          s.arc(x, y, -0.6, r, 0.23, i % 2 ? glow : secondary[f.id], 0.92 * weight, a, 0.61, 1, true)
+          if (f.id === 'snowman' && i % 2 === 0)
+            this.snowflake(x + r * cos(a), y + r * sin(a), -0.46, 0.224, a, weight)
+          else this.glint(x + r * cos(a), y + r * sin(a), 0.16, f.id === 'cupid' ? white : gold, weight)
         }
       }
       if (coins && action === 'ultimate' && !reduced) {
@@ -741,6 +959,7 @@ export class Effects {
           }
       }
       if (active < 0) return
+      if (!reduced) this.chargeTrail(f, active, weight)
       const mounted = f.id === 'horseman' && action === 'ultimate'
       s.arc(
         x,
@@ -790,7 +1009,8 @@ export class Effects {
     }
     if (active < -2) return
     const phase = clamp((active + 2) / (move.active + 2))
-    const heavy = action === 'heavy'
+    const scythe = f.id === 'reaper' && action === 'special'
+    const heavy = action === 'heavy' || scythe
     const span = action === 'grab' ? 0.63 : heavy ? 1.64 : 1.13
     const sweep = f.id === 'bunny' && heavy ? -facing * span : facing * span
     const theta = forward + sweep * (0.81 - 0.62 * phase)
@@ -799,6 +1019,10 @@ export class Effects {
     const width = heavy ? 0.39 : 0.242
     s.arc(x, y, 0.62, r, width, glow, 0.92 * fade, theta, -sweep, 0.79, true)
     s.arc(x, y, 0.62, r, 0.066, white, fade, theta, -sweep, 0.79, true)
+    if (!reduced && scythe) {
+      s.arc(x, y, 0.52, r - 0.223, 0.44, mint, 0.82 * fade, theta + 0.214 * facing, -sweep, 0.77, true)
+      s.arc(x, y, 0.42, r - 0.53, 0.61, violet, 0.78 * fade, theta + 0.382 * facing, -sweep, 0.73, true)
+    }
     if (!reduced && f.id === 'horseman') {
       s.arc(x, y, 0.47, r - 0.096, 0.27, violet, 0.86 * fade, theta + 0.246 * facing, -sweep, 0.77, true)
       for (let i = 0; i < 6; i++) {
@@ -806,7 +1030,7 @@ export class Effects {
         this.glint(x + r * cos(a), y + r * 0.79 * sin(a), 0.149 * fade, i % 2 ? amber : ember, fade)
       }
     }
-    if (!reduced && heavy) {
+    if (!reduced && heavy && !scythe) {
       s.arc(
         x,
         y,
@@ -823,8 +1047,18 @@ export class Effects {
     }
   }
 
-  update(state: GameState, dt: number, time: number, reduced: boolean) {
-    for (let i = 0; i < state.fighters.length; i++) this.fighter(state.fighters[i], i, time, reduced)
+  update(state: GameState, dt: number, time: number, reduced: boolean, contrast = false) {
+    this.sleigh.visible = this.chains.visible = this.steed.root.visible = false
+    for (let i = 0; i < state.fighters.length; i++) {
+      const f = state.fighters[i]
+      if (f.stocks <= 0 || f.action === 'ko') continue
+      if (state.fighters.length > 2) {
+        const tint = parseInt(playerColor(state.mode, i, contrast, state.allies).slice(1), 16)
+        this.strokes.arc(f.x, f.y + 0.198, 0.72, 0.933, 0.418, 0x0f1438, 0.67, 0, TAU, 0.218)
+        this.strokes.arc(f.x, f.y + 0.198, 0.73, 0.874, 0.343, tint, 1, 0, TAU, 0.218)
+      }
+      this.fighter(f, time, reduced)
+    }
     for (let i = 0; i < this.projectiles.length; i++) {
       const p = state.projectiles[i]
       const mesh = this.projectiles[i]
@@ -863,6 +1097,15 @@ export class Effects {
               1 - k,
             )
           }
+      } else if (p.kind === 'heart') {
+        mesh.rotation.set(0.11, direction * 0.15, direction * -0.25, 'XYZ')
+        this.glint(p.x - 0.135, p.y + 0.17, 0.146, white, 1)
+      } else if (p.kind === 'seed') {
+        mesh.rotation.set(0.04, 0.14, 0.56 * sin(time * 8) - direction * 0.24, 'XYZ')
+      } else if (p.kind === 'snowball' || p.kind === 'cannon') {
+        mesh.rotation.set(0.07, 0, -time * direction * (p.kind === 'cannon' ? 14 : 8), 'XYZ')
+        if (!reduced && p.kind === 'snowball')
+          this.snowflake(p.x - direction * 0.81, p.y + 0.078, 0.48, 0.182, time * 4, 0.95)
       } else if (shard) mesh.rotation.set(time * 5, 0, Math.atan2(p.vy, p.vx), 'ZXY')
       else if (p.kind === 'egg')
         mesh.rotation.set(0.12, time * 3 + i, -time * 5.6 * direction + i * 0.97, 'ZXY')

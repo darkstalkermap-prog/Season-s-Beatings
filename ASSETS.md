@@ -5,9 +5,13 @@
 | Files | Origin and intended use |
 | --- | --- |
 | `docs/controls.jpg` | In-game screenshot of the controller settings |
-| `docs/online.jpg` | In-game screenshot of the private fighter lobby |
-| `docs/workshop.jpg`, `docs/dungeon.jpg`, `docs/kingdom.jpg`, `docs/wonderland.jpg` | In-game screenshots of all four arenas for the repository overview |
-| `docs/santa.jpg`, `docs/krampus.jpg`, `docs/bunny.jpg`, `docs/frost.jpg`, `docs/horseman.jpg`, `docs/leprechaun.jpg` | In-game gallery captures of all six fighters beside their portraits |
+| `docs/online.jpg` | In-game screenshot of the private 4v4 lobby with a temporary test invite |
+| `docs/workshop.jpg`, `docs/dungeon.jpg`, `docs/kingdom.jpg`, `docs/wonderland.jpg` | In-game screenshots of the four original arenas for the repository overview |
+| `docs/santa.jpg`, `docs/krampus.jpg`, `docs/bunny.jpg`, `docs/frost.jpg`, `docs/horseman.jpg`, `docs/leprechaun.jpg` | In-game gallery captures of the original six fighters beside their portraits |
+| `docs/teams.jpg`, `docs/reaper.jpg`, `docs/nature.jpg` | In-game 4v4 capture and two model viewer close-ups |
+| `public/art/champions.webp`, `public/art/guardians.webp` | Original AI-generated 1254 × 1254 portrait sheets, four 627 × 627 tiles each. The first contains Cupid, Father Time, Gingerbread Warrior and Grim Reaper. The second contains Mother Nature, Thanksgiving Turkey, Snowman and Nutcracker. |
+| `src/visuals/blossoms.ts`, `eternity.ts`, `harvest.ts`, `parade.ts`, `festivalDetails.ts` | Procedural meshes, colors, accessories and facial detail for the eight additional fighters |
+| `src/visuals/holiday*.ts` | Ten original 3D arenas, platform surfaces, skies and environmental animation |
 | `public/art/clash.webp` | AI-generated holiday fight key art, 1672 × 941, converted to WebP for the title screen |
 | `public/art/logo.webp` | AI-generated transparent Season’s Beatings logotype, 1200 × 600 WebP |
 | `public/art/roster.webp` | AI-generated portrait sheet based on the project key art, two 750 × 750 portraits, Santa on the left |
@@ -21,7 +25,7 @@
 | `src/visuals/dungeon.ts`, `dungeonFire.ts` | Original dungeon scenery, chains, fire and ember effects |
 | `src/visuals/arena.ts`, `workshopMesh.ts`, `workshopSky.ts`, `effects.ts`, `scene.ts` | Original workshop geometry, toy railcars, bells, ledges, canvas textures, contact shadows, gifts, sleigh, chains, eggs, ice shards and effects |
 | `src/guide.ts`, `src/icons.ts`, `public/flake.svg`, `src/snow.ts` | Original SVG controller diagram, icons, favicon and canvas snow |
-| `src/audio.ts` | Original note sequences for Workshop Waltz, Midnight March, Cinder Canticle, Aurora Glass and Sugar Meadow, result fanfares, synthesized combat and interface sounds. Web Audio generates all sound at runtime. No recordings, loops or samples imported |
+| `src/audio.ts` | Original note sequences for Workshop Waltz, Midnight March, Cinder Canticle, Aurora Glass, Sugar Meadow, The Lantern Gallop, Lucky Reel, Rosewater Waltz, Twelve Bright Bells, Icing on the Roof, Parish of Shadows, Fernsong, The Harvest Table, Summit Lights and The Polar Local. Also includes result fanfares, synthesized combat and interface sounds. Web Audio generates all sound at runtime. No recordings, loops or samples imported |
 
 The 3D models and scenery are playable prototype assets awaiting final art review. The character concepts draw on traditional folklore. No existing commercial game assets were used. Generated graphics and the title should receive the studio's rights, similarity and trademark review before any commercial release. This register documents provenance.
 

@@ -1,5 +1,34 @@
-export type FighterId = 'santa' | 'krampus' | 'bunny' | 'frost' | 'horseman' | 'leprechaun'
-export type StageId = 'workshop' | 'dungeon' | 'kingdom' | 'wonderland'
+export type FighterId =
+  | 'santa'
+  | 'krampus'
+  | 'bunny'
+  | 'frost'
+  | 'horseman'
+  | 'leprechaun'
+  | 'cupid'
+  | 'time'
+  | 'ginger'
+  | 'reaper'
+  | 'nature'
+  | 'turkey'
+  | 'snowman'
+  | 'nutcracker'
+export type StageId =
+  | 'workshop'
+  | 'dungeon'
+  | 'kingdom'
+  | 'wonderland'
+  | 'hollow'
+  | 'tavern'
+  | 'palace'
+  | 'city'
+  | 'village'
+  | 'cemetery'
+  | 'grove'
+  | 'feast'
+  | 'mountain'
+  | 'express'
+export type Mode = 'duel' | '2v2' | 'ffa4' | '4v4' | 'ffa8'
 export type Action =
   | 'idle'
   | 'run'
@@ -73,7 +102,8 @@ export type Fighter = {
   fortune: number
 }
 export type MatchEvent = { type: SoundName; x: number; y: number; player: number }
-export type ProjectileKind = 'present' | 'egg' | 'shard' | 'pumpkin' | 'coin'
+export type ProjectileKind =
+  'present' | 'egg' | 'shard' | 'pumpkin' | 'coin' | 'heart' | 'seed' | 'snowball' | 'cannon'
 export type Projectile = {
   active: boolean
   x: number
@@ -87,7 +117,10 @@ export type Projectile = {
 }
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'expert'
 export type MatchOptions = {
-  fighters: [FighterId, FighterId]
+  fighters: FighterId[]
+  humans?: number
+  mode?: Mode
+  allies?: boolean
   cpu: Difficulty | null
   stocks: number
   seed?: number
@@ -95,10 +128,12 @@ export type MatchOptions = {
 }
 export interface GameState {
   stage: StageId
-  fighters: [Fighter, Fighter]
+  fighters: Fighter[]
+  mode: Mode
+  allies: boolean
   projectiles: Projectile[]
   events: MatchEvent[]
   winner: number | null
   tick: number
-  step(inputs: [Input, Input]): void
+  step(inputs: Input[]): void
 }

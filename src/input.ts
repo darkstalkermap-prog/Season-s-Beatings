@@ -342,8 +342,13 @@ export class Controls {
     } else this.held.delete(code)
   }
 
+  private padProfile(player: number): PadProfile {
+    // The extra gamepads share the P1 mapping, including remapped bumpers.
+    return this.settings.padLayouts[player === 1 ? 1 : 0]
+  }
+
   padLayout(player = 0): PadLayout {
-    const profile = this.settings.padLayouts[player] ?? 'standard'
+    const profile = this.padProfile(player)
     return typeof profile === 'string' ? profile : 'custom'
   }
 
@@ -354,7 +359,7 @@ export class Controls {
   }
 
   private padMap(player: number): PadMap {
-    const profile = this.settings.padLayouts[player] ?? 'standard'
+    const profile = this.padProfile(player)
     return typeof profile === 'string' ? layouts[profile] : profile
   }
 
@@ -416,6 +421,29 @@ export class Controls {
     return this.connected().length
   }
 
+  capacity(): number {
+    return Math.min(8, 2 + this.pads())
+  }
+
+  // In parties, P3 onward get a pad each. Keep those assignments stable as
+  // more pads arrive, then share spare pads with the P1 and P2 keyboards.
+  padIndex(player: number, humans: number, count = this.pads()): number {
+    if (player >= humans || !count) return -1
+    if (humans > 2) {
+      const index = player >= 2 ? player - 2 : humans - 2 + player
+      return index < count ? index : -1
+    }
+    if (humans === 2 && count === 1) return player === this.singlePad() ? 0 : -1
+    return player
+  }
+
+  deviceLabel(player: number, humans: number): string {
+    if (player >= humans) return 'CPU'
+    const index = this.padIndex(player, humans)
+    if (player >= 2) return index < 0 ? 'Connect pad ' + (player - 1) : `Pad ${index + 1} · P1 layout`
+    return `P${player + 1} keys` + (index < 0 ? '' : ` + Pad ${index + 1}`)
+  }
+
   clear(): void {
     this.held.clear()
     this.tapped.clear()
@@ -432,7 +460,7 @@ export class Controls {
     }
   }
 
-  private read(pad?: Gamepad, player?: 0 | 1): number {
+  private read(pad?: Gamepad, player?: number): number {
     if (!pad) return 0
     let state = this.padStates.get(pad.index)
     if (!state) {
@@ -459,8 +487,8 @@ export class Controls {
   }
 
   menu(): MenuCommand | null {
-    const pads = this.connected()
-    const current = this.read(pads[0]) | this.read(pads[1])
+    let current = 0
+    for (const pad of this.connected()) current |= this.read(pad)
     const pressed = current & ~this.menuHeld
     this.menuHeld = current
     for (const command of commands) {
@@ -473,7 +501,7 @@ export class Controls {
     return this.held.has(code) || this.tapped.has(code)
   }
 
-  private player(player: 0 | 1, pad?: Gamepad): Input {
+  private player(player: number, pad?: Gamepad): Input {
     const state = this.read(pad, player)
     const buttons = this.padMap(player)
     const map = this.settings.bindings[player]
@@ -481,7 +509,7 @@ export class Controls {
     for (const action of actions) {
       const aliases = player === 0 && this.shortcuts[action]
       const onPad = !!(state & (1 << buttons[action]))
-      input[action] = onPad || this.pressed(map[action])
+      input[action] = onPad || (!!map && this.pressed(map[action]))
       if (aliases) for (const alias of aliases) input[action] ||= this.pressed(alias)
     }
     if (state & combo) input.ultimate = true
@@ -490,14 +518,17 @@ export class Controls {
     return input
   }
 
-  sample(local: boolean): [Input, Input] {
+  sample(local: boolean, humans = 2): Input[] {
     const pads = this.connected()
-    const guestPad = local && pads.length === 1 && this.singlePad() === 1
-    const p1 = this.player(0, guestPad ? undefined : pads[0])
-    const p2 = this.player(1, guestPad ? pads[0] : pads[1])
+    const seats = Math.max(1, Math.min(8, Math.trunc(humans) || 1))
+    const inputs: Input[] = []
+    for (let i = 0; i < seats; i++) {
+      const index = !local && seats === 2 ? i : this.padIndex(i, seats, pads.length)
+      inputs.push(this.player(i, pads[index]))
+    }
     // A complete keydown/keyup between ticks still gets one frame of gameplay.
     this.tapped.clear()
-    return [p1, p2]
+    return inputs
   }
 
   key(player: number, action: keyof Input): string {

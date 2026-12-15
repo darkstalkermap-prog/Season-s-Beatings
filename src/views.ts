@@ -1,14 +1,17 @@
 import type { Room } from './online/room'
+import type { PartyRoom } from './online/party'
+import { isTeamMode, teamOf } from './sim/rules'
+import type { Mode } from './types'
+export type Session = Room | PartyRoom
+
 import type { FighterId, Difficulty, StageId } from './types'
-import { STAGES } from './sim/rules'
-import { Controls } from './input'
 import { prefs, quality } from './preferences'
 import { icon, type Icon } from './icons'
 
 export function round(action: string, label: string, symbol: Icon) {
   return `<button class="round" data-action="${action}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`
 }
-function tools(home = false) {
+export function tools(home = false) {
   return `<nav class="tools">${round('sound', prefs.muted ? 'Unmute' : 'Mute', prefs.muted ? 'mute' : 'audio')}${home ? '' : round('settings', 'Settings', 'settings')}${round('full', document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen', document.fullscreenElement ? 'exit' : 'full')}</nav>`
 }
 export function button(action: string, label: string, symbol: Icon, primary = false) {
@@ -29,7 +32,7 @@ export function home() {
     </nav>
   </section>
   <button class="studio" data-action="credits" title="Credits">${icon('snow')} Slop Game Studios</button>
-  <div class="version">v0.6.0</div>${tools(true)}`
+  <div class="version">v0.7.0</div>${tools(true)}`
 }
 
 export const names: Record<FighterId, string> = {
@@ -39,6 +42,14 @@ export const names: Record<FighterId, string> = {
   frost: 'Jack Frost',
   horseman: 'Headless Horseman',
   leprechaun: 'Leprechaun',
+  cupid: 'Cupid',
+  time: 'Father Time',
+  ginger: 'Gingerbread Warrior',
+  reaper: 'Grim Reaper',
+  nature: 'Mother Nature',
+  turkey: 'Thanksgiving Turkey',
+  snowman: 'Snowman',
+  nutcracker: 'Nutcracker',
 }
 export const roster = Object.keys(names) as FighterId[]
 export const arenas: Record<StageId, string> = {
@@ -46,8 +57,41 @@ export const arenas: Record<StageId, string> = {
   dungeon: 'Krampus’s Dungeon',
   kingdom: 'Frozen Kingdom',
   wonderland: 'Easter Wonderland',
+  hollow: 'Sleepy Hollow',
+  tavern: 'Leprechaun’s Tavern',
+  palace: 'Cupid’s Palace',
+  city: 'New Year’s City',
+  village: 'Gingerbread Village',
+  cemetery: 'Haunted Cemetery',
+  grove: 'Enchanted Grove',
+  feast: 'Thanksgiving Dinner',
+  mountain: 'Winter Mountain',
+  express: 'North Pole Express',
 }
-export const abilities = {
+export const residents: Record<StageId, FighterId> = {
+  workshop: 'santa',
+  dungeon: 'krampus',
+  kingdom: 'frost',
+  wonderland: 'bunny',
+  hollow: 'horseman',
+  tavern: 'leprechaun',
+  palace: 'cupid',
+  city: 'time',
+  village: 'ginger',
+  cemetery: 'reaper',
+  grove: 'nature',
+  feast: 'turkey',
+  mountain: 'snowman',
+  express: 'nutcracker',
+}
+export const modeNames: Record<Mode, string> = {
+  duel: '1v1',
+  '2v2': '2v2',
+  ffa4: '4P FFA',
+  '4v4': '4v4',
+  ffa8: '8P FFA',
+}
+export const abilities: Record<FighterId, [string, string, string, string]> = {
   santa: [
     'Heavyweight brawler',
     'Explosive Present Toss',
@@ -84,120 +128,72 @@ export const abilities = {
     'Fool’s Fortune',
     'Dodge through attacks to power up your next heavy hit.',
   ],
+  cupid: [
+    'Winged duelist',
+    'Heartseeker',
+    'Heartstorm',
+    'Send a heart flying straight ahead. Use your third jump to chase a rival or get back on stage.',
+  ],
+  time: [
+    'Keeper of the clock',
+    'Pendulum',
+    'Midnight Chime',
+    'Slow nearby rivals with a swing of time. Your dodge recharges faster.',
+  ],
+  ginger: [
+    'Candy brawler',
+    'Sugar Rush',
+    'Crumb Quake',
+    'Rush straight through the crowd. Blocking stops all chip damage.',
+  ],
+  reaper: [
+    'Soul collector',
+    'Scythe Sweep',
+    'Last Rites',
+    'Catch rivals with a sweeping arc. Clean melee hits heal 2% damage.',
+  ],
+  nature: [
+    'Guardian of the grove',
+    'Briar Bloom',
+    'Wild Garden',
+    'Lob seeds over opponents. Step away from the fight to regenerate.',
+  ],
+  turkey: [
+    'Harvest champion',
+    'Wing Rush',
+    'Harvest Feast',
+    'Charge forward and hold jump as you fall to glide back to safety.',
+  ],
+  snowman: [
+    'Winter bruiser',
+    'Snowball',
+    'Blizzard',
+    'Toss chilling snowballs to slow your rivals and line up a heavy hit.',
+  ],
+  nutcracker: [
+    'Clockwork guard',
+    'Cannon Shot',
+    'Royal March',
+    'Fire straight down the stage. Land heavy attacks for extra energy.',
+  ],
 }
 export const difficulties: Difficulty[] = ['easy', 'normal', 'hard', 'expert']
 
-function back() {
+export function back() {
   return `<button class="back" data-action="back">${icon('back')} Back</button>`
 }
-function heading(title: string, subtitle: string) {
+export function heading(title: string, subtitle: string) {
   return `<header>${tag(subtitle)}<h1>${title}</h1></header>`
 }
-function choice(id: string, title: string, value: string, symbol: Icon) {
-  return `<button class="choice" data-action="${id}">${icon(symbol)}<span>${title} <b>${value}</b></span>${icon('arrow')}</button>`
-}
-export function select(
-  local: boolean,
-  fighters: [FighterId, FighterId],
-  arena: StageId,
-  stocks: number,
-  difficulty: Difficulty,
-  controls: Controls,
-  room?: Room,
-) {
-  const pads = controls.pads()
-  const opponent = local || room ? 'P2' : 'CPU'
-  const touch = matchMedia('(pointer:coarse)').matches
-  function card(id: FighterId) {
-    const chosen = id === fighters[0],
-      rival = id === fighters[1]
-    const [role, special, , info] = abilities[id]
-    const owner = fighters.indexOf(id)
-    const mine = room?.seat === owner
-    const blocked = room && owner >= 0 && !mine
-    const attrs = room
-      ? `data-action="pick-${id}" aria-label="Choose ${names[id]}" aria-pressed="${mine}" ${blocked ? 'disabled' : ''}`
-      : `data-action="${id}" data-fighter="${id}" data-side="0" aria-label="Choose ${names[id]} for P1" aria-pressed="${chosen}"`
-    return `<article class="card ${chosen ? 'p1' : rival ? 'p2' : ''}">
-      <button class="fighter ${id}" ${attrs}>
-        <div class="portrait ${id}"></div>
-        ${chosen || rival ? `<span class="badge">${chosen ? 'P1' : opponent}${mine ? ' · YOU' : ''}</span>` : ''}
-        <div class="details">
-          <h2>${names[id]}</h2>
-          <strong>${role}</strong>
-          <div class="special">${icon('bolt')} ${special}</div>
-          <p>${info}</p>
-        </div>
-        ${
-          room
-            ? `<span class="pick network-pick">${owner < 0 ? 'Choose' : room.ready[owner] ? icon('check') + ' Ready' : mine ? 'Your pick' : 'Friend’s pick'}</span></button>`
-            : `<span class="pick p1">${chosen ? icon('check') : ''}P1</span>
-      </button>
-      <button class="pick p2" data-action="rival-${id}" data-fighter="${id}" data-side="1" aria-label="Choose ${names[id]} for ${opponent}" aria-pressed="${rival}">${rival ? icon('check') : ''}${opponent}</button>
-      <button class="modelButton" data-action="model-${id}" data-model="${id}" title="View ${names[id]} in 3D" aria-label="View ${names[id]} in 3D">${icon('cube')}</button>`
-        }
-    </article>`
-  }
-  function venue(id: StageId) {
-    const map = STAGES[id]
-    const host = id === 'kingdom' ? 'Jack Frost' : id === 'wonderland' ? 'Easter Bunny' : null
-    const title = host ? `${host} · ${arenas[id]}` : arenas[id]
-    // Draw the platforms from their collision coordinates.
-    return `<button class="venue ${id}" title="${title}" ${room?.seat ? 'disabled' : ''} data-action="${id}" aria-pressed="${arena === id}">
-      <svg viewBox="-14 -10 28 13" aria-hidden="true">
-        <path d="M-${map.edge} 0h${2 * map.edge}l-2 2h-${2 * map.edge - 4}Z" fill="currentColor"/>
-        ${map.platforms.map((p) => `<path d="M${p.left} ${-p.y * 1.35}H${p.right}" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>`).join('')}
-      </svg>
-      <span>${arenas[id]}</span>
-    </button>`
-  }
-  const venues = `<div class="venues" role="group" aria-label="Arena">${(Object.keys(arenas) as StageId[]).map(venue).join('')}</div>`
-  if (room) {
-    const seat = room.seat
-    const ready = room.ready[seat]
-    const hint = ready
-      ? 'Waiting for your friend'
-      : room.ready[1 - seat]
-        ? 'Your friend is ready'
-        : 'Both players must ready up'
-    return `<section class="page select lobby">
-      ${heading('Choose your fighter', `Private room · P${seat + 1} · ${seat ? 'Guest' : 'Host'}`)}
-      <div class="cards">${roster.map(card).join('')}</div>
-      <div class="options">${venues}${seat ? `<div>${icon('heart')} Lives ${stocks}</div>` : choice('stocks', 'Lives', String(stocks), 'heart')}</div>
-      ${button('ready', ready ? 'Cancel ready' : 'Ready up', ready ? 'back' : 'check', true)}
-      <div class="hint lobbyControl"><span role="status">${hint} · ${seat ? 'Host sets rules' : 'You set the rules'}</span><button class="link" data-action="help">P1 controls</button></div>
-    </section><button class="back" data-action="leave">${icon('back')} Leave</button>${ping(room)}`
-  }
-  return `<section class="page select">
-    ${heading('Choose your fighters', local ? 'Local Versus' : 'Player vs CPU')}
-    <div class="cards">${roster.map(card).join('')}</div>
-    <div class="options">
-      ${venues}
-      ${choice('stocks', 'Lives', String(stocks), 'heart')}
-      ${local ? '' : choice('difficulty', 'CPU', difficulty, 'settings')}
-    </div>
-    ${button('start', 'Fight!', 'swords', true)}
-    <button class="hint" data-action="help">${icon(pads ? 'pad' : 'keyboard')} ${
-      local
-        ? pads >= 2
-          ? 'Two controllers connected'
-          : pads
-            ? `P${2 - controls.singlePad()} keyboard · P${1 + controls.singlePad()} controller`
-            : touch
-              ? 'P2 requires keyboard or controller'
-              : 'Shared keyboard'
-        : pads
-          ? 'Controller connected'
-          : touch
-            ? 'Touch controls'
-            : controls.layout() === 'classic'
-              ? 'Classic keyboard'
-              : 'Keyboard + mouse'
-    } · Adjust controls</button>
-  </section>${back()}${tools()}`
-}
-
 const finishes: Record<FighterId, string> = {
+  cupid: 'Spread your wings and unleash five hearts in quick succession.',
+  time: 'Ring the midnight bell to slow and launch nearby rivals.',
+  ginger: 'Strike the floor with a devastating blast of sugar and crumbs.',
+  reaper: 'Surge across the deck in a flash of spectral energy.',
+  nature: 'Summon a burst of wild growth that launches nearby foes.',
+  turkey: 'Clear the table with a powerful blast that sends rivals flying.',
+  snowman: 'Blanket the arena with a flurry of five snowballs.',
+  nutcracker: 'Lead a clockwork charge through the opposing line.',
   santa: 'Ride the sleigh across the deck, launching anyone in your path.',
   krampus: 'Swing a ring of chains to launch nearby rivals.',
   bunny: 'Fire five painted eggs in a row. The last blast sends your rival flying.',
@@ -266,41 +262,55 @@ export function credits() {
   return panel(
     'Credits',
     `<div class="credits"><img src="./art/logo.webp" alt="Season’s Beatings">
-    ${tag('Slop Game Studios')}<p>Combat prototype · v0.6.0</p>
-    <p>Original 3D models, AI-assisted illustrations and procedural music featuring <i>Workshop Waltz</i>, <i>Midnight March</i>, <i>Cinder Canticle</i>, <i>Aurora Glass</i> and <i>Sugar Meadow</i>.</p>
+    ${tag('Slop Game Studios')}<p>Combat prototype · v0.7.0</p>
+    <p>14 original 3D fighters and arenas, AI-assisted illustrations and a procedural soundtrack featuring <i>Workshop Waltz</i>, <i>The Lantern Gallop</i>, <i>Fernsong</i> and <i>The Polar Local</i>.</p>
     <p>Built with <a href="./licenses/three.txt" target="_blank" rel="noopener">Three.js</a> and <a href="./licenses/peerjs.txt" target="_blank" rel="noopener">PeerJS</a>. Type by the <a href="./licenses/barlow.txt" target="_blank" rel="noopener">Barlow</a>, <a href="./licenses/barlow-condensed.txt" target="_blank" rel="noopener">Barlow Condensed</a> and <a href="./licenses/bangers.txt" target="_blank" rel="noopener">Bangers</a> projects.</p></div>`,
   )
 }
-export function ping(room: Room) {
+export function ping(room: { latency?: number }) {
   return `<div class="ping">${icon('globe')}<span data-ping>${room.latency === undefined ? 'Online' : room.latency + ' ms'}</span></div>`
 }
-export function pause(arena: StageId, room?: Room) {
+export function pause(arena: StageId, room?: Session, mode: Mode = 'duel') {
   if (room)
-    return `<section class="veil"><div class="page pause">${heading('Paused', 'Private match · ' + arenas[arena])}
+    return `<section class="veil"><div class="page pause">${heading('Paused', 'Private match · ' + modeNames[mode] + ' · ' + arenas[arena])}
     <nav class="menu">${button('resume', 'Resume', 'play', true)}${button('help', 'Controls', 'pad')}${button('leave', 'Leave room', 'back')}</nav>
-    <p>Paused for both players</p></div>${ping(room)}</section>`
-  return `<section class="veil"><div class="page pause">${heading('Paused', arenas[arena])}
+    <p>Paused for everyone</p></div>${ping(room)}</section>`
+  return `<section class="veil"><div class="page pause">${heading('Paused', modeNames[mode] + ' · ' + arenas[arena])}
     <nav class="menu">${button('resume', 'Resume', 'play', true)}${button('restart', 'Restart', 'replay')}
     ${button('help', 'Controls', 'pad')}${button('home', 'Main Menu', 'home')}</nav></div></section>${tools()}`
 }
-export function result(winner: number, local: boolean, id: FighterId, room?: Room) {
-  const title = room
-    ? room.seat === winner
-      ? 'Victory!'
-      : 'Defeat'
-    : local
-      ? `P${winner + 1} wins!`
-      : winner
-        ? 'Defeat'
-        : 'Victory!'
+export function won(winner: number, seat: number, mode: Mode, allies: boolean) {
+  return teamOf(mode, winner, allies) === teamOf(mode, seat, allies)
+}
+export function result(
+  winner: number,
+  local: boolean,
+  id: FighterId,
+  mode: Mode,
+  allies: boolean,
+  room?: Session,
+) {
+  const teams = isTeamMode(mode)
+  const team =
+    teamOf(mode, winner, allies) === 0 ? (prefs.contrast ? 'Cyan' : 'Blue') : prefs.contrast ? 'Gold' : 'Red'
+  const label = teams ? team + ' team' : `P${winner + 1}`
+  const title =
+    local && !room ? label + ' wins!' : won(winner, room?.seat ?? 0, mode, allies) ? 'Victory!' : 'Defeat'
+  const subtitle = teams ? team + ' team · ' + modeNames[mode] : names[id] + ' wins the match'
+  const rematch =
+    room && 'mode' in room
+      ? `Rematch · ${room.rematch.filter(Boolean).length} of ${room.humans} ready`
+      : room?.rematch[1 - room.seat]
+        ? 'Your friend wants a rematch!'
+        : 'Both players must agree to a rematch.'
   return `<section class="veil"><div class="page result">
     <div class="medal"><div class="portrait ${id}"></div>${icon('crown')}</div>
-    ${heading(title, names[id] + ' wins the match')}
+    ${heading(title, subtitle)}
     ${
       room
         ? `<nav class="menu">${button('restart', room.rematch[room.seat] ? 'Waiting…' : 'Rematch', 'replay', true)}
     ${button('choose', 'Fighter select', 'swords')}${button('leave', 'Leave room', 'back')}</nav>
-    <p role="status">${room.rematch[1 - room.seat] ? 'Your friend wants a rematch!' : 'Both players must agree to a rematch.'}</p>`
+    <p role="status">${rematch}</p>`
         : `<nav class="menu">${button('restart', 'Rematch', 'replay', true)}
     ${button('choose', 'Fighter select', 'swords')}${button('home', 'Main menu', 'home')}</nav>`
     }

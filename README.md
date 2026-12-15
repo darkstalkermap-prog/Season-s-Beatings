@@ -4,60 +4,75 @@
 
 **Every holiday has a score to settle.** A Slop Game Studios browser fighting game.
 
-**v0.6.0** brings the roster to six with **Headless Horseman** and **Leprechaun**. Santa and Krampus have new 3D sculpts. All four arenas, including **Frozen Kingdom** and **Easter Wonderland**, are available in solo, local and private online play. Use **Settings → Controls** to adjust your keyboard, mouse, controller and touch layout. No account required.
+**v0.7.0** has 14 fighters, 14 home arenas and matches for up to eight players. Pick a mode in **Play**, **Local Versus** or **Online Versus**. Every arena fits all five formats. The fighting surface, ledges and side boundaries widen together and jump heights stay the same.
 
-[![The host and guest choosing their fighters in a private lobby](docs/online.jpg)](https://darkstalkermap-prog.github.io/Season-s-Beatings/)
+[![Eight fighters on the expanded deck at Sleepy Hollow](docs/teams.jpg)](https://darkstalkermap-prog.github.io/Season-s-Beatings/)
 
-## Play with a friend online
+| Mode | Fighters | Deck width | Win condition |
+| --- | --- | --- | --- |
+| 1v1 | 2 | Original | Outlast your rival |
+| 2v2 | 4 | 1.5× | Last team with lives |
+| 4P FFA | 4 | 1.5× | Last fighter standing |
+| 4v4 | 8 | 2× | Last team with lives |
+| 8P FFA | 8 | 2× | Last fighter standing |
 
-1. [Open the game](https://darkstalkermap-prog.github.io/Season-s-Beatings/) and select **Online Versus → Create room**.
-2. Choose **Copy invite link**, send it privately to one friend and leave the tab open. You can also share the 12-character room code.
-3. Your friend opens the link and presses **Join room**. They can also open **Online Versus** and enter the code.
-4. Choose different fighters. The host sets the stage and number of lives. Both players press **Ready up**. Changing a pick or the rules resets readiness.
-5. Use your own **P1** bindings, mouse or first controller, even if you joined as P2. Look for **YOU** above your fighter. Esc or Start pauses for both players. Choose **Rematch** on both devices to play again.
+Each fighter has their own lives. Allies share a color and cannot damage or grab each other. **Teams → Split** puts odd and even player numbers on opposite teams. **Together** groups the first half of the slots against the second half. Choose Together to play alongside a friend against CPUs. In a free-for-all (FFA), everyone fights for themselves.
 
-The number in milliseconds shows the round-trip time between the browsers. Use an up-to-date WebRTC and WebGL 2 browser on each device. If a player leaves or the connection drops, create a fresh room. Reopen the game on both devices if versions differ.
+## Play with friends online
 
-**Connection and privacy.** Share the link only with a trusted friend. Anyone with the link or code could claim the guest slot before they do. PeerJS Cloud coordinates setup. WebRTC encrypts the match traffic and may expose network addresses to the other player. Neither player needs to share a camera or microphone. Some networks block WebRTC.
+1. Open **Online Versus**, pick the format and select **Create room**. Keep the tab open.
+2. Copy the invite link and share it privately with your friends. They can also type the full room code, including the format prefix for larger matches.
+3. Each friend opens the link and selects **Join room**. The host sets the arena, lives and teams. Pick different fighters. You can take a CPU’s pick by selecting its portrait.
+4. Wait for everyone to join, then press **Ready up** on every device. The match starts when all connected players are ready. CPUs take any open spots in larger matches. A new player, a changed pick or changed rules clear ready votes.
+5. Each player uses their own **P1** controls. Follow the **YOU** marker. Esc or Start pauses for everyone. Vote **Rematch** on all devices for another round.
 
-**If the room service is unavailable**, both players can choose **Online Versus → Manual connection**. The host uses **Create code** and shares it privately. The guest pastes it, chooses **Get reply code** and sends that reply back. The host pastes the reply and chooses **Connect**. These longer codes contain temporary connection details. This option needs a direct WebRTC route between the devices.
+[![The host and guests selecting fighters and teams in a private lobby](docs/online.jpg)](docs/online.jpg)
+
+A party host can use the same invite for another guest after someone leaves. A departing guest returns the group to the lobby. If the host leaves or a duel ends in a disconnect, make a new room. The number in milliseconds shows network round-trip time. Players should use the same game version and browsers with WebGL 2 and WebRTC.
+
+**Privacy and connection quality.** Anyone with the invite can claim an open seat. PeerJS Cloud coordinates setup. WebRTC encrypts traffic and can reveal network addresses to connected peers. No camera, microphone or account is needed. Some networks block WebRTC. A slow connection can delay the entire match.
+
+**Manual connection** is available for 1v1 when the room service is unavailable. The host uses **Create code** and shares it privately. The guest pastes it, chooses **Get reply code** and sends that reply to the host. The host pastes the reply and chooses **Connect**. These codes contain temporary network details and need a direct WebRTC route.
 
 ## Solo and local play
 
-Open the standalone release file `Seasons-Beatings.html` in a browser with WebGL 2 enabled. If your device restricts local HTML, use the hosted build instead. For development, follow the instructions below.
+Play in a browser or open the standalone release file `Seasons-Beatings.html` offline with WebGL 2 enabled.
 
-1. Choose **Play** for a CPU opponent or **Local Versus** for two players on the same device. The studio name opens credits.
-2. Select a portrait for **P1**. Use **CPU** or **P2** beneath a portrait to pick your rival. Choosing a fighter already on the other side swaps the two.
-3. Choose one of the four arenas, set one to five lives and choose the CPU difficulty in solo play. Press **Fight!**
-4. Build up your rival’s damage, then launch them past the arena boundaries. A ring-out costs one life. Steer back, double jump and use rising recovery to get back on stage. Last fighter standing wins.
-5. Esc or Start pauses a fight. Losing focus also pauses play. After the match, rematch, change fighters or return to the menu.
+1. Choose **Play** for one human player or **Local Versus** to share a device. For three or more people, connect controllers and cycle **Players** to the human count. CPUs fill unused slots.
+2. In 1v1, select a portrait for P1 and use **CPU** or **P2** beneath a portrait for the rival. In larger modes, select a player slot and choose a portrait. The next slot activates automatically. Picking an already selected fighter swaps the two slots.
+3. Select an arena, choose one to five lives and set CPU difficulty where available. Press **Fight!**
+4. Build damage and launch rivals beyond the boundaries to take lives. Steer back, double jump and use rising recovery to get back on stage. Hold down to fall through a ledge.
+5. Esc or Start pauses play. After the match, rematch, change fighters or return to the menu.
 
-## Arenas
+## Fighters and home arenas
 
-| [Jack Frost’s Frozen Kingdom](docs/kingdom.jpg) | [Easter Bunny’s Easter Wonderland](docs/wonderland.jpg) |
-| --- | --- |
-| [![The snowflake bridge, castle and aurora](docs/kingdom.jpg)](docs/kingdom.jpg) | [![Spring village with painted eggs, flowers and mushroom ledges](docs/wonderland.jpg)](docs/wonderland.jpg) |
-| Five ice platforms offer three routes up from the deck. Watch for rivals dropping from the high pair. | Two broad mushroom caps leave a wide central opening. Use the space underneath to dodge high attacks. |
+The arena menu shows each stage’s platform layout and home fighter. Any fighter can play on any stage. Use **Settings → Camera** to follow the action or keep the whole deck in view.
 
-[Santa’s Workshop](docs/workshop.jpg) has four ledges in two tiers. In [Krampus’s Dungeon](docs/dungeon.jpg), fight for the high central ledge above two lower platforms. Hold down while falling to pass through platforms. Under **Settings → Camera**, choose **Follow fighters** (default) for a closer view or **Full stage** to keep the whole deck in view.
-
-## Fighters
-
-| Fighter | Play style | Ultimate |
-| --- | --- | --- |
-| Santa Claus | Resist knockback, earn bonus energy on blocks and heavy hits, and lob explosive presents. | North Pole Express charges across the deck. |
-| Krampus | Close the gap with Infernal Charge, grab from farther away and chain hits for bonus energy. | Chains of Punishment strikes nearby rivals. |
-| Easter Bunny | Keep moving to build speed. Jump high and toss explosive eggs, but watch out for knockback. | Eggpocalypse launches five eggs in a volley. |
-| Jack Frost | Fire straight ice shards and slow your rival with repeated ice hits. | Absolute Zero unleashes a chilling burst around Jack. |
-| Headless Horseman | Lob a Flaming Pumpkin. Land close hits to build up to three temporary speed and launch bonuses. | Midnight Ride summons a spectral horse to charge across the arena. |
-| Leprechaun | Throw three coins or blink past attacks. Each successful dodge adds two damage to your next heavy hit, up to six. | Fool’s Fortune plants three gold traps. Jump to avoid them. Dodging through one disarms all three. |
+| Fighter | Home arena | Special and play style | Ultimate |
+| --- | --- | --- | --- |
+| Santa Claus | [Santa’s Workshop](docs/workshop.jpg) | Lob explosive presents. Gain bonus energy on blocks and heavy hits. | North Pole Express |
+| Krampus | [Krampus’s Dungeon](docs/dungeon.jpg) | Rush into grabs with Infernal Charge. Chain hits for bonus energy. | Chains of Punishment |
+| Easter Bunny | [Easter Wonderland](docs/wonderland.jpg) | Gain speed as you run and lob explosive eggs. | Eggpocalypse |
+| Jack Frost | [Frozen Kingdom](docs/kingdom.jpg) | Slow rivals with repeated ice hits. | Absolute Zero |
+| Headless Horseman | [Sleepy Hollow](docs/teams.jpg) | Throw a Flaming Pumpkin. Close hits boost speed and launch power. | Midnight Ride |
+| Leprechaun | Leprechaun’s Tavern | Fire three coins. Dodging through attacks powers up the next heavy hit. | Fool’s Fortune |
+| Cupid | Cupid’s Palace | Fire Heartseeker and chase rivals with a third jump. | Heartstorm |
+| Father Time | New Year’s City | Slow rivals with Pendulum and dodge more often. | Midnight Chime |
+| Gingerbread Warrior | Gingerbread Village | Charge through the crowd with Sugar Rush. A block stops chip damage. | Crumb Quake |
+| Grim Reaper | Haunted Cemetery | Catch foes with Scythe Sweep and heal on clean melee hits. | Last Rites |
+| Mother Nature | Enchanted Grove | Lob seeds with Briar Bloom and regenerate away from combat. | Wild Garden |
+| Thanksgiving Turkey | Thanksgiving Dinner | Charge with Wing Rush. Hold jump while falling to glide. | Harvest Feast |
+| Snowman | Winter Mountain | Throw snowballs to slow rivals before a heavy strike. | Blizzard |
+| Nutcracker | North Pole Express | Fire Cannon Shot in a straight line. Heavy hits grant extra energy. | Royal March |
 
 ### See the models up close
 
 Select the **cube icon** on a fighter card in Play or Local Versus. Drag the fighter or use left and right to turn the model, then choose **Close-up** to compare it with the portrait. Press Esc or B / ○ to return to your picks.
 
-| [Santa Claus](docs/santa.jpg) | [Krampus](docs/krampus.jpg) |
+| [Grim Reaper](docs/reaper.jpg) | [Mother Nature](docs/nature.jpg) |
 | --- | --- |
+| [![Grim Reaper’s hood and skull beside his portrait](docs/reaper.jpg)](docs/reaper.jpg) | [![Mother Nature in her flower crown](docs/nature.jpg)](docs/nature.jpg) |
+| [Santa Claus](docs/santa.jpg) | [Krampus](docs/krampus.jpg) |
 | [![Santa with his candy cane and embroidered coat](docs/santa.jpg)](docs/santa.jpg) | [![Krampus with curved horns and chained bells](docs/krampus.jpg)](docs/krampus.jpg) |
 | [Headless Horseman](docs/horseman.jpg) | [Leprechaun](docs/leprechaun.jpg) |
 | [![Headless Horseman with a glowing carved pumpkin](docs/horseman.jpg)](docs/horseman.jpg) | [![Leprechaun holding a shamrock coin](docs/leprechaun.jpg)](docs/leprechaun.jpg) |
@@ -88,7 +103,7 @@ Open **Settings → Controls** from the title screen or choose **Controls** afte
 - **No numpad** keeps P1’s PC controls. P2 uses arrows and H, Y, U, I, O, P, N in place of Num 4, 5, 6, 7, 8, 9, 0.
 - **Classic** restores U for block, I for dodge, O for grab and Space for ultimate. It disables the extra keyboard and mouse shortcuts. Previous saved bindings load under Classic.
 - Under **Controller**, choose P1 or P2, select an action and press a face button, bumper or trigger to swap assignments. The on-screen diagram shows live input. You can change labels, adjust the stick dead zone or choose a preset. **Shoulder jump** swaps jump and ultimate. Both bumpers together also trigger an ultimate on the presets. A custom layout disables the combo.
-- In **Local Versus** one pad defaults to P2. Change its assignment under Controller. Two pads map to P1 and P2 in browser order. Solo and online always use the first pad.
+- For two local players a single pad defaults to P2. Change its assignment under Controller. Two pads map to P1 and P2 in browser order. With more players, the first pads go to P3 onward using the P1 layout. Additional pads go to P1 and P2, who also have keyboard controls. Check the device under each slot. Local capacity depends on the controllers exposed by the browser. Solo and online always use the first pad.
 - Under **Touch**, preview button size, opacity and which hand controls movement. Touch controls your own fighter online or P1 on a shared device. Each tab has a reset option.
 - Use directions to navigate menus, Enter or A / × to select, Esc or B / ○ to return, and Start / Options for the main action.
 
@@ -114,7 +129,7 @@ Open the development server at the address printed by Vite. In a cloud workspace
 
 For browser tests install Chromium once using `npx playwright install chromium`, or point Playwright at an existing Chromium executable. In the supplied Linux environment use `CHROMIUM_PATH=/usr/bin/chromium npm run test:browser`. Close any existing service on your own test port before running the suite. Tests exercise the production UI, rendering, actual key events and emulated touch. The offline test loads the packaged HTML in an offline context and verifies decoded artwork, the HUD and the running clock.
 
-The online suite runs two isolated browser sessions with local signaling. It uses native WebRTC when local ICE candidates are available and reports when the runner requires a simulated data channel instead. It covers invite, combat, shared pause, results, rematch and leaving. A public signaling and cross-network test needs two devices on separate networks.
+The online suite uses local signaling for private duels, three-browser team matches and a full eight-player lobby with a ninth browser waiting for a free seat. It uses native WebRTC when local ICE candidates are available and reports when the runner requires a simulated data channel instead. It covers invites, combat, shared pause, results, rematch, CPU fill, team selection and guest departure. A cross-network test needs devices on separate networks.
 
 ### GitHub Pages
 

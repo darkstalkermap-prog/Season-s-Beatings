@@ -1,3 +1,51 @@
+import {
+  cupidHead,
+  cupidChest,
+  cupidArm,
+  cupidLeg,
+  natureHead,
+  natureChest,
+  natureArm,
+  natureLeg,
+  doveWing,
+  blossom,
+  roseBow,
+} from './blossoms'
+import {
+  sageHead,
+  sageChest,
+  sageLeg,
+  sageArm,
+  reaperHead,
+  reaperChest,
+  reaperArm,
+  reaperLeg,
+  hourglass,
+  scythe,
+} from './eternity'
+import {
+  biscuitHead,
+  biscuitChest,
+  biscuitArm,
+  biscuitFoot,
+  gobblerHead,
+  gobblerChest,
+  gobblerArm,
+  gobblerFoot,
+  fan,
+} from './harvest'
+import {
+  snowHead,
+  snowChest,
+  snowArm,
+  snowFoot,
+  soldierHead,
+  soldierChest,
+  soldierArm,
+  soldierFoot,
+  snowScarf,
+  snowball,
+} from './parade'
 import { leprechaunCoat, leprechaunHead, leprechaunArm, leprechaunLeg, luckyCoin } from './leprechaun'
 import { lantern, cuirass, riderArm, riderLeg, mantle, specter, glow } from './horseman'
 import { santaHead, krampusHead } from './legends'
@@ -543,6 +591,102 @@ function stretch(mesh: THREE.Mesh, start: THREE.Vector3, end: THREE.Vector3, del
 
 // Model-space joint anchors and idle/run cadence. These affect the pose only.
 const rigs = {
+  cupid: {
+    head: cupidHead,
+    chest: cupidChest,
+    arm: cupidArm,
+    leg: cupidLeg,
+    hips: 1.066,
+    neck: 1.107,
+    shoulder: 0.338,
+    lean: -0.068,
+    breathe: 5.68,
+    stride: 19.3,
+  },
+  time: {
+    head: sageHead,
+    chest: sageChest,
+    arm: sageArm,
+    leg: sageLeg,
+    hips: 1.054,
+    neck: 1.219,
+    shoulder: 0.431,
+    lean: -0.078,
+    breathe: 3.54,
+    stride: 13.7,
+  },
+  ginger: {
+    head: biscuitHead,
+    chest: biscuitChest,
+    arm: biscuitArm,
+    leg: biscuitFoot,
+    hips: 0.946,
+    neck: 1.113,
+    shoulder: 0.439,
+    lean: -0.132,
+    breathe: 7.51,
+    stride: 18.91,
+  },
+  reaper: {
+    head: reaperHead,
+    chest: reaperChest,
+    arm: reaperArm,
+    leg: reaperLeg,
+    hips: 1.076,
+    neck: 1.209,
+    shoulder: 0.411,
+    lean: -0.159,
+    breathe: 3.64,
+    stride: 13.6,
+  },
+  nature: {
+    head: natureHead,
+    chest: natureChest,
+    arm: natureArm,
+    leg: natureLeg,
+    hips: 1.091,
+    neck: 1.133,
+    shoulder: 0.333,
+    lean: -0.031,
+    breathe: 4.47,
+    stride: 15.9,
+  },
+  turkey: {
+    head: gobblerHead,
+    chest: gobblerChest,
+    arm: gobblerArm,
+    leg: gobblerFoot,
+    hips: 0.943,
+    neck: 1.037,
+    shoulder: 0.431,
+    lean: -0.149,
+    breathe: 7.35,
+    stride: 21.67,
+  },
+  snowman: {
+    head: snowHead,
+    chest: snowChest,
+    arm: snowArm,
+    leg: snowFoot,
+    hips: 0.925,
+    neck: 1.131,
+    shoulder: 0.413,
+    lean: -0.068,
+    breathe: 4.071,
+    stride: 14.7,
+  },
+  nutcracker: {
+    head: soldierHead,
+    chest: soldierChest,
+    arm: soldierArm,
+    leg: soldierFoot,
+    hips: 0.966,
+    neck: 1.126,
+    shoulder: 0.427,
+    lean: -0.018,
+    breathe: 4.13,
+    stride: 17.42,
+  },
   santa: {
     head: santaHead,
     chest: () => torso(true),
@@ -620,12 +764,23 @@ export function createFighter(id: FighterId) {
     frost = id === 'frost'
   const horseman = id === 'horseman',
     leprechaun = id === 'leprechaun'
+  const cupid = id === 'cupid',
+    nature = id === 'nature',
+    reaper = id === 'reaper',
+    sage = id === 'time'
+  const ginger = id === 'ginger',
+    turkey = id === 'turkey',
+    snow = id === 'snowman',
+    soldier = id === 'nutcracker'
   const agile = bunny || frost || leprechaun
   const root = new THREE.Group()
   const body = new THREE.Group()
   const material = fighterMaterial()
   root.add(body)
   const rig = rigs[id]
+  const slim = cupid || nature || reaper || sage || soldier
+  const waist = cupid || nature ? 0.151 : slim ? 0.177 : 0.211
+  const shoulderWidth = 'shoulder' in rig ? rig.shoulder : agile ? 0.411 : 0.525
   const chest = rig.chest().finish(body, material)
   if (santa || krampus) chest.scale.set(1.113, 1.18, 1.084)
   else if (frost) chest.scale.set(1.056, 1.173, 1.044)
@@ -639,15 +794,41 @@ export function createFighter(id: FighterId) {
     : []
   const lanternLight = horseman ? new THREE.MeshBasicMaterial({ vertexColors: true }) : null
   if (lanternLight) glow().finish(head, lanternLight)
-  const spectral = horseman ? specter().finish(root, material) : null
+  const wings = cupid
+    ? sides.map((s) => {
+        const wing = doveWing().finish(body, material)
+        wing.scale.set(1.071 * s, 1.117, 1)
+        return wing
+      })
+    : []
+  const tail = turkey ? fan().finish(body, material) : null
+  const bow = cupid ? roseBow().finish(root, material) : null
+  const prop = sage
+    ? hourglass().finish(root, material)
+    : nature
+      ? blossom().finish(root, material)
+      : snow
+        ? snowball().finish(root, material)
+        : null
+  const spectral = reaper
+    ? scythe().finish(root, material)
+    : horseman
+      ? specter().finish(root, material)
+      : null
   const focus = agile
     ? (leprechaun ? luckyCoin() : bunny ? castingEgg() : crystals()).finish(root, material)
     : null
-  const cane = santa ? peppermint().finish(root, material) : null
-  const scarf =
-    santa || leprechaun
-      ? null
-      : (horseman ? mantle() : krampus ? sash() : ribbon(bunny)).finish(body, material)
+  const cane = santa || ginger ? peppermint().finish(root, material) : null
+  const trail = horseman
+    ? mantle()
+    : krampus
+      ? sash()
+      : bunny || frost
+        ? ribbon(bunny)
+        : snow || ginger
+          ? snowScarf()
+          : null
+  const scarf = trail?.finish(body, material)
   let chain: THREE.InstancedMesh | undefined
   if (krampus) {
     chain = new THREE.InstancedMesh(chainLink().bake(), material, 9)
@@ -714,9 +895,23 @@ export function createFighter(id: FighterId) {
     const ride =
       horseman && action === 'ultimate' ? smooth(f.frame, 0, 14) * (1 - smooth(f.frame, 48, 54)) : 0
     const rushing =
-      ((santa || horseman) && action === 'ultimate') || (krampus && action === 'special') ? strike : 0
-    const toss = (santa || agile || horseman) && action === 'special' ? strike : 0
-    const burst = (krampus || frost || leprechaun) && action === 'ultimate' ? strike : 0
+      ((santa || horseman || reaper || soldier) && action === 'ultimate') ||
+      ((krampus || ginger || turkey) && action === 'special')
+        ? strike
+        : 0
+    const toss =
+      (santa || agile || horseman || nature || snow || soldier || cupid) && action === 'special' ? strike : 0
+    const burst =
+      ((krampus || frost || leprechaun || sage || nature || ginger || turkey) && action === 'ultimate') ||
+      (sage && action === 'special')
+        ? strike
+        : 0
+    const multishot = (snow || cupid) && action === 'ultimate' ? strike : 0
+    const shot = multishot
+      ? (0.5 + 0.5 * cos((2 * PI * (f.frame - FIGHTERS[id].moves.ultimate.startup)) / VOLLEY.interval)) *
+        multishot
+      : toss
+    const reap = reaper && action === 'special' ? strike : 0
     const kick = bunny ? slam : 0
     const jab = bunny && action === 'light' ? strike : 0
     const nova = frost ? slam : 0
@@ -726,11 +921,16 @@ export function createFighter(id: FighterId) {
     const pulse = frost ? strike : 0
     const dive = running ? 0.28 : (horseman ? 0.22 : 0.51) * rushing + 0.29 * evade
     const squat = 0.25 * duck + 0.101 * guard + 0.092 * wind + 0.12 * slam
-    const bob = (bunny ? 0.058 : 0.037) * bounce + 0.078 * Math.abs(swing) + 0.103 * cheer * bounce
+    const bob =
+      (bunny || reaper || cupid ? 0.058 : soldier ? 0.017 : 0.037) * bounce +
+      0.078 * Math.abs(swing) +
+      0.103 * cheer * bounce
     // Counterbalance the forward lean over the heels. Keep the two faces
     // readable when both players are pushing against the same contact plane.
     const offset =
-      (agile ? 0.128 : santa ? 0.125 : 0.237) * (1 - strike) + (running ? 0.286 : 0) + 0.267 * duck
+      (agile || cupid || nature || soldier ? 0.128 : santa ? 0.125 : 0.237) * (1 - strike) +
+      (running ? 0.286 : 0) +
+      0.267 * duck
     body.position.set(
       0.162 * strike - 0.064 * wind - offset,
       rig.hips + bob + ride * 0.5 - squat + 0.192 * kick,
@@ -749,16 +949,38 @@ export function createFighter(id: FighterId) {
     chest.rotation.y =
       0.59 + 0.144 * swing + 0.034 * bounce - 0.38 * wind + 0.976 * hit + 0.491 * snare - 0.25 * cheer
     head.position.set(
-      krampus ? 0.16 : 0.058,
+      krampus || turkey ? 0.16 : 0.058,
       rig.neck + (horseman ? 0.064 : 0.018) * bounce - 0.088 * guard,
       0.058,
     )
     head.rotation.set(
-      (frost ? -0.16 : bunny ? -0.046 : 0) + 0.084 * guard + 0.28 * rushing - 0.24 * cheer - 0.23 * hurt,
+      (frost ? -0.16 : cupid || nature || sage ? -0.129 : bunny ? -0.046 : 0) +
+        0.084 * guard +
+        0.28 * rushing -
+        0.24 * cheer -
+        0.23 * hurt,
       0.684 + 0.138 * strike - 0.34 * cheer,
       -0.35 * body.rotation.z + 0.039 * bounce,
     )
 
+    // Wingbeats and the tail fan pivot from the back, independent of
+    // the shoulder twist when the front arm reaches out to attack.
+    for (let i = 0; i < wings.length; i++) {
+      const s = sides[i]
+      wings[i].position.set(0.151 * s, 0.512, -0.184)
+      const flap = inAir ? sin(time * 12.64) : bounce * 0.368
+      wings[i].rotation.set(
+        -0.094 - 0.261 * dive,
+        0.064 + s * (0.156 + 0.279 * flap),
+        s * (-0.112 + 0.136 * flap - 0.225 * dive + 0.158 * multishot),
+      )
+    }
+    if (tail) {
+      const glide = inAir && action === 'fall'
+      tail.position.set(-0.209, 0.132, -0.315)
+      tail.rotation.set(-0.093 - 0.317 * dive, 0.634 + 0.067 * bounce, 0.154 - 0.213 * dive + 0.087 * swing)
+      tail.scale.set((glide ? 1.227 : 0.894) + 0.121 * burst, 0.984 + 0.041 * bounce + 0.083 * cheer, 1)
+    }
     for (let i = 0; i < ears.length; i++) {
       const side = sides[i]
       ears[i].position.set(0.172 * side, 0.239, -0.076)
@@ -773,6 +995,13 @@ export function createFighter(id: FighterId) {
       scarf.position.set(-0.19, 0.71, -0.32)
       scarf.rotation.z = -0.025 - 0.44 * dive - 0.26 * rushing + 0.033 * sin(5 * time)
       scarf.rotation.y = -0.19 - 0.115 * sin(3 * time)
+    } else if (scarf && (snow || ginger)) {
+      scarf.position.set(-0.195, snow ? 0.729 : 0.653, -0.184)
+      scarf.rotation.set(
+        0.097 * sin(3 * time),
+        0.039 + 0.132 * swing,
+        0.132 + 0.104 * bounce - 0.56 * dive - 0.221 * hit,
+      )
     } else if (scarf) {
       scarf.position.set(agile ? -0.19 : -0.291, bunny ? 0.69 : frost ? 0.818 : 0.758, -0.243)
       scarf.rotation.z = 0.414 - 0.307 * dive + 0.096 * sin(time * 6) - 0.311 * hit - 0.391 * rushing
@@ -781,14 +1010,18 @@ export function createFighter(id: FighterId) {
 
     for (const { side, leg, shin, foot, upper, lower, fist } of limbs) {
       const near = side === -1
-      const lift = running ? 0.344 * max(0, side * cos(stride)) : 0
-      const split = running ? 0.132 + 0.654 * swing : (frost ? 0.409 : 0.464) + 0.141 * duck + 0.116 * slam
+      const lift = running ? (soldier ? 0.476 : 0.344) * max(0, side * cos(stride)) : 0
+      const split = running
+        ? 0.132 + 0.654 * swing
+        : (cupid || nature ? 0.323 : soldier ? 0.31 : frost ? 0.409 : 0.464) + 0.141 * duck + 0.116 * slam
       foot.position.set(
         side * split - 0.246 * rushing - 0.215 * evade,
         lift + (inAir ? (near ? 0.234 - 0.133 * falling : 0.073 + 0.146 * falling) : 0) + 0.1 * rising,
         -0.194 * side,
       )
       foot.rotation.set(0, near ? -0.447 : 0.15, lift * side + (inAir ? (near ? -0.91 : 0.27) : 0))
+      if (soldier && running) foot.rotation.z += 0.567 * lift
+      if ((cupid || reaper) && inAir) foot.rotation.z -= 0.434
       if (ride) {
         foot.position.y += 0.73 * ride
         foot.position.z -= 0.213 * ride * side
@@ -803,7 +1036,7 @@ export function createFighter(id: FighterId) {
         foot.rotation.z += kick * (1.009 + 0.453 * sweep)
       }
       hip
-        .set(side * 0.211, 0.134, -side * 0.105)
+        .set(side * waist, slim ? 0.043 : 0.134, -side * (slim ? waist * 0.5 : 0.105))
         .applyQuaternion(body.quaternion)
         .add(body.position)
       ankle.set(0, 0.184, 0).applyQuaternion(foot.quaternion).add(foot.position)
@@ -817,7 +1050,7 @@ export function createFighter(id: FighterId) {
       stretch(shin, knee, ankle, delta)
 
       shoulder
-        .set((agile ? 0.411 : 0.525) * side, bunny || leprechaun ? 0.581 : 0.641, 0)
+        .set(shoulderWidth * side, bunny || leprechaun ? 0.581 : 0.641, 0)
         .applyQuaternion(chest.quaternion)
         .applyQuaternion(body.quaternion)
         .add(body.position)
@@ -912,6 +1145,56 @@ export function createFighter(id: FighterId) {
           hand.y -= 0.37 * toss + 0.104 * ride
         }
       }
+      if (cupid) {
+        if (near) {
+          hand.x += 0.146 + 0.285 * shot - 0.324 * wind
+          hand.y += 0.231 + 0.229 * wind + 0.313 * multishot
+          hand.z -= 0.214
+        } else {
+          hand.x += 0.161 + 0.345 * shot
+          hand.y += 0.194 + 0.178 * multishot - 0.185 * toss
+        }
+      } else if (sage || nature) {
+        if (near) {
+          hand.x -= 0.223 + 0.217 * wind + 0.253 * burst
+          hand.y += 0.166 + 0.299 * strike
+          if (portrait) hand.set(-0.691, 0.558 + 0.025 * bounce, 0.387)
+        } else {
+          hand.y += 0.141 - 0.32 * toss
+          hand.x += 0.178 * toss - 0.078
+        }
+      } else if (reaper) {
+        if (near) {
+          hand.x += -0.227 + 0.442 * hit + 1.237 * reap + 1.068 * rushing
+          hand.y += 0.132 + 0.171 * hit + 0.137 * reap + 0.193 * rushing
+          if (portrait) hand.set(-0.647, 0.477 + 0.021 * bounce, 0.341)
+        } else hand.x -= 0.159 + 0.381 * rushing
+      } else if (turkey) {
+        hand.y += 0.159 + 0.174 * wind - 0.183 * rushing
+        if (inAir && action === 'fall') {
+          hand.x += near ? -0.687 : 0.29
+          hand.y += 0.32
+        }
+      } else if (ginger) {
+        if (near) {
+          hand.x -= 0.152 - 0.231 * hit
+          hand.y += 0.124 + 0.21 * hit
+        } else hand.y += 0.098
+      } else if (snow) {
+        if (near) hand.y += 0.273 - 0.384 * shot
+        else {
+          hand.y += 0.226 + 0.237 * multishot - 0.434 * shot
+          hand.x += 0.363 * shot - 0.186
+        }
+      } else if (soldier) {
+        if (near) {
+          hand.y += 0.139 + 0.148 * hit + 0.221 * rushing
+          hand.x += -0.175 + 0.814 * rushing
+        } else {
+          hand.y += 0.117 - 0.17 * toss
+          hand.x += 0.231 * toss
+        }
+      }
       hand.applyQuaternion(body.quaternion).add(body.position)
       elbow.lerpVectors(shoulder, hand, 0.52)
       elbow.x -= (near ? 0.297 : 0.136) * (1 - strike)
@@ -928,6 +1211,26 @@ export function createFighter(id: FighterId) {
       if (frost) {
         fist.rotation.y = near ? -0.332 : 0.124
         fist.rotation.z = near ? 0.033 * hit - 0.245 + 0.774 * burst : 0.081 - 0.313 * toss + 0.413 * burst
+      }
+      if (bow && !near) {
+        bow.position.copy(hand)
+        bow.rotation.set(0.11, 0.237 - 0.362 * shot, -0.262 + 0.041 * bounce + 0.262 * shot - 0.864 * hit)
+      }
+      if (prop && near === (sage || portrait)) {
+        prop.position.copy(hand)
+        prop.visible = portrait || (!hurt && !guard)
+        if (sage) {
+          prop.position.y += 0.418 + 0.051 * bounce + 0.086 * burst
+          prop.rotation.set(0.13, time * 0.77, 0.067 * bounce + PI * burst)
+          prop.scale.setScalar(1 + 0.231 * burst)
+        } else if (nature) {
+          prop.position.y += 0.327 + 0.051 * bounce
+          prop.rotation.set(0.087, 0.241, 0.89 * time)
+          prop.scale.setScalar(1 - 0.642 * toss + 0.585 * burst)
+        } else {
+          prop.visible = portrait || ((action === 'special' || action === 'ultimate') && shot < 0.562)
+          prop.position.y += 0.269
+        }
       }
       // Lift the egg or the lucky coin beside the face for the gallery.
       const posing = (bunny || leprechaun) && portrait
@@ -960,11 +1263,13 @@ export function createFighter(id: FighterId) {
       if (spectral) {
         spectral.position.copy(hand)
         spectral.rotation.z =
-          (portrait ? 0.466 : 0.79) +
+          (portrait ? (reaper ? 0.664 : 0.466) : 0.79) +
           0.048 * bounce +
           0.123 * swing +
           0.168 * wind -
           2.23 * hit -
+          1.94 * reap -
+          2.021 * (reaper ? rushing : 0) -
           0.32 * cheer -
           0.267 * ride
         spectral.rotation.y = 0.107 + 0.315 * guard - 0.116 * slam

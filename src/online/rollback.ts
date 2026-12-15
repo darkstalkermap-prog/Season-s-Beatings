@@ -16,17 +16,18 @@ const buttons = [
   'grab',
   'ultimate',
 ] as const satisfies readonly (keyof Input)[]
+export const maskLimit = 1 << buttons.length
 const LIMIT = 12
 const CHECK_INTERVAL = 120
 type Check = [tick: number, checksum: number, winner: number]
 
-function encode(input: Input) {
+export function encode(input: Input) {
   let mask = 0
   for (let i = 0; i < buttons.length; i++) if (input[buttons[i]]) mask |= 1 << i
   return mask
 }
 
-function decode(mask: number, input: Input) {
+export function decode(mask: number, input: Input) {
   for (let i = 0; i < buttons.length; i++) input[buttons[i]] = Boolean(mask & (1 << i))
 }
 
@@ -104,7 +105,7 @@ export class Rollback {
         tick !== this.received + 1 ||
         tick > this.sent + LIMIT ||
         tick > this.peerChecked + CHECK_INTERVAL + LIMIT ||
-        value >= 1 << buttons.length
+        value >= maskLimit
       )
         throw new Error('Invalid input frame')
       this.received = tick

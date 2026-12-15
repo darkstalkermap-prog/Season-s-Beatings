@@ -323,30 +323,43 @@ export function createDungeon() {
   const statue = new Sculpt(),
     flames = new Sculpt()
   const stoneMaterial = ironwork(clock)
+  const enamel = new T.MeshBasicMaterial({ vertexColors: true })
   vault(masonry, lava, glow)
   guardian(masonry, gems, glow, statue)
   for (const s of sides) {
     brazier(masonry, flames, glow, s * 6, -4.88)
     brazier(masonry, flames, glow, s * 15.73, -6.2)
   }
-  deck(masonry, gems, glow)
-  statue.finish(root, stoneMaterial)
-  flames.finish(root, torchFire(clock))
+  const chamber = new T.Group()
+  chamber.userData.backdrop = true
+  statue.finish(chamber, stoneMaterial)
+  flames.finish(chamber, torchFire(clock))
   const embers = sparks(clock),
     halos = glow.mesh()
-  root.add(
+  chamber.add(
     new T.Mesh(masonry.mesh().geometry, stoneMaterial),
     new T.Mesh(lava.mesh().geometry, molten(clock)),
-    new T.Mesh(gems.mesh().geometry, new T.MeshBasicMaterial({ vertexColors: true })),
+    new T.Mesh(gems.mesh().geometry, enamel),
     halos,
     embers,
+  )
+  const surface = new Batch(),
+    trim = new Batch(),
+    lights = new Batch()
+  deck(surface, trim, lights)
+  const lamps = lights.mesh()
+  root.add(
+    chamber,
+    new T.Mesh(surface.mesh().geometry, stoneMaterial),
+    new T.Mesh(trim.mesh().geometry, enamel),
+    lamps,
   )
   return {
     root,
     update(time: number, reduced: boolean) {
       clock.value = reduced ? 0 : time
       embers.visible = !reduced
-      halos.material.opacity = reduced ? 0.44 : 0.75 + 0.04 * Math.sin(8 * time)
+      lamps.material.opacity = halos.material.opacity = reduced ? 0.44 : 0.75 + 0.04 * Math.sin(8 * time)
     },
   }
 }

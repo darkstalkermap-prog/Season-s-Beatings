@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Controls, keyLabel } from '../src/input'
+import { playerColor, playerLabel } from '../src/players'
 
 function controller(index: number) {
   return {
@@ -542,4 +543,140 @@ test('malformed custom mappings reset only the affected device', () => {
   assert.equal(restored.padButton('left', 1), 14)
   assert.equal(restored.mouseAction(2), null)
   assert.equal(restored.key(0, 'jump'), 'KeyX')
+})
+
+test('local parties reserve both keyboards and route up to six independent controllers', () => {
+  const { host, pads, key } = devices()
+  const c = new Controls(host)
+  assert.equal(c.capacity(), 2)
+  pads.push(null, { ...controller(1), mapping: '' }, { ...controller(2), connected: false })
+  assert.equal(c.capacity(), 2)
+  const active = Array.from({ length: 6 }, (_, i) => controller(i + 3))
+  pads.push(...active)
+  assert.equal(c.capacity(), 8)
+  assert.equal(c.deviceLabel(0, 8), 'P1 keys')
+  assert.equal(c.deviceLabel(1, 8), 'P2 keys')
+  assert.equal(c.deviceLabel(2, 8), 'Pad 1 · P1 layout')
+  assert.equal(c.deviceLabel(7, 8), 'Pad 6 · P1 layout')
+  assert.equal(c.deviceLabel(7, 7), 'CPU')
+  key('KeyA', true)
+  key('Numpad5', true)
+  c.mouse(0, true)
+  active.forEach((pad, index) => (pad.buttons[index].pressed = true))
+  const inputs = c.sample(true, 8)
+  assert.deepEqual(
+    inputs.map((input) => Object.keys(input).filter((k) => input[k as keyof typeof input])),
+    [['left', 'light'], ['special'], ['jump'], ['heavy'], ['light'], ['special'], ['ultimate'], ['grab']],
+  )
+  assert.equal(c.sample(true, 9).length, 8)
+  assert.equal(c.sample(true, 3).length, 3)
+  assert.equal(c.sample(true).length, 2)
+})
+
+test('spare pads join P1 then P2 without shifting P3 and later seats', () => {
+  const { host, pads, key } = devices()
+  const c = new Controls(host)
+  const active = Array.from({ length: 8 }, (_, i) => controller(i))
+  c.setPadLayout('alternate', 1)
+  for (const pad of active) pad.buttons[0].pressed = true
+  pads.push(active[0], active[1])
+  const jumps = () => c.sample(true, 4).map((input) => input.jump)
+  assert.deepEqual(jumps(), [false, false, true, true])
+  pads.push(active[2])
+  assert.equal(c.deviceLabel(0, 4), 'P1 keys + Pad 3')
+  assert.equal(c.deviceLabel(1, 4), 'P2 keys')
+  assert.deepEqual(jumps(), [true, false, true, true])
+  pads.push(active[3])
+  assert.equal(c.deviceLabel(1, 4), 'P2 keys + Pad 4')
+  key('Numpad5', true)
+  const inputs = c.sample(true, 4)
+  assert.ok(inputs[1].ultimate && !inputs[1].jump && inputs[1].special)
+  assert.equal(c.padIndex(2, 4), 0)
+  assert.equal(c.padIndex(3, 4), 1)
+  pads.push(...active.slice(4))
+  assert.equal(c.capacity(), 8)
+  assert.deepEqual(
+    active.map((_, i) => c.padIndex(i, 8)),
+    [6, 7, 0, 1, 2, 3, 4, 5],
+  )
+  assert.ok(c.sample(true, 8).every((input, i) => (i === 1 ? input.ultimate : input.jump)))
+})
+
+test('extra controllers use P1 remaps and retain short taps, with no phantom input when missing', () => {
+  const { host, pads } = devices()
+  const c = new Controls(host)
+  c.bindPad(0, 'jump', 5)
+  c.bindPad(0, 'special', 4)
+  assert.equal(c.padLabel('jump', 'ps', 4), 'R1')
+  assert.equal(c.padLayout(4), 'custom')
+  c.setSinglePad(0)
+  const last = controller(3)
+  pads.push(controller(0), null, controller(2), last)
+  assert.equal(c.capacity(), 5)
+  last.buttons[5].pressed = last.buttons[4].pressed = true
+  c.menu()
+  last.buttons[5].pressed = last.buttons[4].pressed = false
+  c.menu()
+  const inputs = c.sample(true, 5)
+  assert.ok(inputs[4].jump && inputs[4].special && !inputs[4].ultimate)
+  assert.ok(inputs.slice(0, 4).every((input) => !Object.values(input).some(Boolean)))
+  assert.ok(!c.sample(true, 5)[4].jump)
+  last.buttons[9].pressed = true
+  assert.equal(c.menu(), 'pause')
+  assert.equal(c.menu(), null)
+  last.connected = false
+  assert.equal(c.capacity(), 4)
+  assert.equal(c.deviceLabel(4, 5), 'Connect pad 3')
+  assert.ok(!Object.values(c.sample(true, 5)[4]).some(Boolean))
+})
+
+test('one pad follows the solo, duel and party assignments displayed during setup', () => {
+  const { host, pads } = devices()
+  const c = new Controls(host)
+  const pad = controller(0)
+  pads.push(pad)
+  pad.buttons[2].pressed = true
+  assert.equal(c.deviceLabel(0, 1), 'P1 keys + Pad 1')
+  assert.deepEqual(
+    c.sample(false, 1).map((input) => input.light),
+    [true],
+  )
+  assert.equal(c.deviceLabel(1, 2), 'P2 keys + Pad 1')
+  assert.deepEqual(
+    c.sample(true, 2).map((input) => input.light),
+    [false, true],
+  )
+  assert.deepEqual(
+    c.sample(true, 3).map((input) => input.light),
+    [false, false, true],
+  )
+  c.setSinglePad(0)
+  pad.buttons[2].pressed = false
+  c.sample(true, 3)
+  pad.buttons[2].pressed = true
+  assert.equal(c.deviceLabel(0, 2), 'P1 keys + Pad 1')
+  assert.deepEqual(
+    c.sample(true).map((input) => input.light),
+    [true, false],
+  )
+  assert.deepEqual(
+    c.sample(true, 3).map((input) => input.light),
+    [false, false, true],
+  )
+})
+
+test('seat numbers and colors agree for split teams, grouped teams and free-for-all', () => {
+  const seats = Array.from({ length: 8 }, (_, i) => i)
+  for (const contrast of [true, false]) {
+    const split = seats.map((i) => playerColor('4v4', i, contrast))
+    const grouped = seats.map((i) => playerColor('4v4', i, contrast, true))
+    assert.equal(new Set(split).size, 2)
+    assert.ok(split.every((color, i) => color === split[i % 2]))
+    assert.ok(grouped.every((color, i) => color === split[i < 4 ? 0 : 1]))
+    assert.equal(new Set(seats.map((i) => playerColor('ffa8', i, contrast))).size, 8)
+    assert.equal(playerColor('2v2', 1, contrast, true), playerColor('2v2', 0, contrast, true))
+    assert.notEqual(playerColor('2v2', 1, contrast), playerColor('2v2', 0, contrast))
+  }
+  assert.equal(playerLabel('duel', 0), 'P1')
+  assert.equal(playerLabel('4v4', 7), 'P8')
 })

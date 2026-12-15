@@ -55,7 +55,7 @@ function pair(t: TestContext) {
   return { host, guest, errors, flush, wires, promises, prepared }
 }
 
-test('v0.6 rejects a seasons-4 peer during the initial handshake', (t) => {
+test('v0.7 rejects a seasons-6 peer during the initial handshake', (t) => {
   const wire = new Wire()
   const errors: string[] = []
   const room = new Room(0, wire as unknown as RTCDataChannel, {
@@ -65,8 +65,8 @@ test('v0.6 rejects a seasons-4 peer during the initial handshake', (t) => {
     close: (reason) => errors.push(reason),
   })
   t.after(() => room.close())
-  assert.deepEqual(JSON.parse(wire.outgoing[0]), ['hello', 'seasons-6', 0])
-  wire.receive(JSON.stringify(['hello', 'seasons-4', 1]))
+  assert.deepEqual(JSON.parse(wire.outgoing[0]), ['hello', 'seasons-7', 0])
+  wire.receive(JSON.stringify(['hello', 'seasons-6', 1]))
   assert.equal(wire.readyState, 'closed')
   assert.equal(errors.length, 1)
   assert.match(errors[0], /different game versions/i)

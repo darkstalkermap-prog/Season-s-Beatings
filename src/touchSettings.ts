@@ -84,7 +84,7 @@ export function touchGuide(): string {
       </aside>
     </div>
     <div class="panelFoot">
-      <span>Touch controls P1 locally and your fighter online. Local P2 uses a keyboard or controller.</span>
+      <span>Touch controls P1 locally and your fighter online. Other local players use keys or controllers.</span>
       <button class="link" data-action="touch-reset">Reset touch</button>
     </div>`
 }

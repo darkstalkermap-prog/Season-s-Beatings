@@ -4,7 +4,6 @@ const { PI, sin, cos, sqrt, abs, exp, max } = Math
 const sides = [-1, 1]
 const milk = 0xfff8e7,
   shadow = 0xc9c9e3,
-  blush = 0xffc0a5,
   ash = 0xc293cc
 const plum = 0x32143e,
   mane = 0x241333,

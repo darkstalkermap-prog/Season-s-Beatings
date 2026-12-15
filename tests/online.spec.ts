@@ -54,6 +54,7 @@ function testWire() {
       other.onClose(() => ws.close())
       // Hold both endpoints until bidirectional delivery is available.
       first.open()
+      first = undefined
       open()
     })
 }
@@ -254,4 +255,110 @@ test('a malformed or expired invitation can be retried without reloading', async
   await expect(page.locator('[data-invite]')).toHaveValue(/#join=[a-z0-9]{12}$/i)
   await click(page, 'back')
   await expect(page.locator('[data-action=host]')).toBeVisible()
+})
+
+test('a party shares a 4v4 invite with two guests, CPU seats and a new arena', async ({
+  browser,
+  page: host,
+}) => {
+  test.setTimeout(150_000)
+  const guests = await Promise.all([
+    browser.newPage({ viewport: host.viewportSize() }),
+    browser.newPage({ viewport: host.viewportSize() }),
+  ])
+  const pages = [host, ...guests]
+  const each = (check: (p: Page) => Promise<unknown>) => Promise.all(pages.map(check))
+  try {
+    await connectLocally(pages)
+    await host.goto('/')
+    await click(host, 'online')
+    await click(host, 'mode-4v4')
+    await click(host, 'host')
+    const invite = host.locator('[data-invite]')
+    await expect(invite).toHaveValue(/#join=4V4-[a-z0-9]{12}$/i)
+    const link = await invite.inputValue()
+    for (const guest of guests) {
+      await guest.goto(link)
+      await expect(guest.locator('.pairing .tag')).toContainText('4 vs 4')
+      await click(guest, 'join')
+      await expect(guest.locator('.lobby')).toBeVisible()
+    }
+    await each((p) => expect(p.locator('.roomMode')).toContainText('3 / 8 players · 5 CPU'))
+    await click(host, 'allies')
+    await click(host, 'hollow')
+    await click(host, 'pick-turkey')
+    await expect(guests[0].locator('[data-action=pick-turkey]')).toBeDisabled()
+    await click(guests[0], 'pick-ginger')
+    await expect(guests[1].locator('[data-action=pick-ginger]')).toBeDisabled()
+    await click(guests[1], 'pick-reaper')
+    await each((p) => expect(p.locator('.seat').nth(2)).toContainText('Grim Reaper'))
+    await each((p) => expect(p.locator('.venue.hollow')).toHaveAttribute('aria-pressed', 'true'))
+    await each((p) => expect(p.locator('.seat').nth(1)).toContainText('Blue'))
+    await each((p) => click(p, 'ready'))
+    await each((p) => expect(p.locator('.partyHud.teams .status')).toHaveCount(8, { timeout: 30000 }))
+    await expect(guests[1].locator('.status.p3 .id')).toContainText('YOU')
+    await each((p) => expect(p.locator('.status.p4 .id')).toContainText('CPU 4'))
+    await each((p) => expect(p.locator('.timer span')).not.toHaveText('0:00', { timeout: 45000 }))
+    await guests[1].keyboard.press('Escape')
+    await each((p) => expect(p.locator('.pause .tag')).toContainText('4v4 · Sleepy Hollow'))
+    await click(guests[0], 'leave')
+    await expect(host.locator('.roomMode')).toContainText('2 / 8 players · 6 CPU')
+    await expect(guests[1].locator('.seat').nth(1)).toContainText('Grim Reaper')
+    await expect(invite).toHaveValue(link)
+  } finally {
+    await Promise.all(guests.map((page) => page.close()))
+  }
+})
+
+// Connect one guest at a time so the local channel fallback can pair the
+// corresponding sockets. The ninth browser waits for a vacancy in the lobby.
+test('eight-player free-for-all fills, rejects a ninth player and reuses the invite', async ({
+  page: host,
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  const guests = await Promise.all(
+    Array.from({ length: 8 }, () => browser.newPage({ viewport: { width: 860, height: 480 } })),
+  )
+  const active = [host, ...guests.slice(0, 7)]
+  const waiting = guests[7]
+  try {
+    await connectLocally([...active, waiting])
+    await host.goto('/')
+    await click(host, 'online')
+    await click(host, 'mode-ffa8')
+    await click(host, 'host')
+    const invite = host.locator('[data-invite]')
+    await expect(invite).toHaveValue(/#join=FFA8-[a-z0-9]{12}$/i)
+    const link = await invite.inputValue()
+    await Promise.all(guests.map((guest) => guest.goto(link)))
+    for (const guest of active.slice(1)) {
+      await click(guest, 'join')
+      await expect(guest.locator('.lobby')).toBeVisible()
+    }
+    await click(host, 'city')
+    await Promise.all(
+      active.map((page) => expect(page.locator('.venue.city')).toHaveAttribute('aria-pressed', 'true')),
+    )
+    await click(waiting, 'join')
+    await expect(waiting.getByRole('alert')).toContainText(/room is full/i)
+    for (const [index, page] of active.entries()) {
+      await expect(page.locator('.seat').nth(index)).toContainText('YOU')
+      await expect(page.locator('.roomMode')).toContainText('8 / 8 players')
+      await expect(page.locator('.card button:disabled')).toHaveCount(7)
+    }
+    const votes = (page: Page) => page.locator('.seat small').filter({ hasText: 'Ready' })
+    for (const guest of active.slice(1)) await click(guest, 'ready')
+    await expect(votes(host)).toHaveCount(7)
+    await click(host, 'feast')
+    await Promise.all(active.map((page) => expect(votes(page)).toHaveCount(0)))
+    await click(guests[4], 'leave')
+    await expect(host.locator('.roomMode')).toContainText('7 / 8 players')
+    await waiting.goto(link)
+    await click(waiting, 'join')
+    await expect(waiting.locator('.roomMode')).toContainText('8 / 8 players')
+    await expect(waiting.locator('.seat').last()).toContainText('YOU')
+  } finally {
+    await Promise.all(guests.map((page) => page.close()))
+  }
 })

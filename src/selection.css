@@ -1,0 +1,724 @@
+.portrait:is(.cupid, .time, .ginger, .reaper) {
+  background-image: url('/art/champions.webp');
+  background-size: 200% 200%;
+}
+.portrait:is(.nature, .turkey, .snowman, .nutcracker) {
+  background-image: url('/art/guardians.webp');
+  background-size: 200% 200%;
+}
+.portrait:is(.time, .turkey) {
+  background-position: right top;
+}
+.portrait:is(.ginger, .snowman) {
+  background-position: left bottom;
+}
+.portrait:is(.reaper, .nutcracker) {
+  background-position: right bottom;
+}
+
+.select {
+  --s: min(1vw, 1.78dvh);
+  font-size: var(--s);
+  display: flex;
+  flex-direction: column;
+  margin: auto;
+  width: 94em;
+  justify-content: center;
+  gap: 1.05em;
+  padding: 1em 0;
+  min-height: 100%;
+  text-align: center;
+}
+.select header > span {
+  color: var(--gold);
+  text-transform: uppercase;
+  font: 800 1.18em var(--type);
+  letter-spacing: 0.15em;
+}
+.select h1 {
+  font-size: 3.55em;
+  margin-top: 0.035em;
+}
+.select button:is(:focus-visible, .nav) {
+  outline-offset: 0.08em;
+  outline-width: max(2px, 0.16em);
+  z-index: 2;
+}
+.matchBar,
+.options,
+.choice,
+.modes,
+.partyShare,
+.partyShare button,
+.hint,
+.roomMode {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.matchBar {
+  justify-content: space-between;
+}
+.modes,
+.partyShare,
+.roomMode,
+.choice {
+  background: #081734e8;
+  border: 1px solid #567cb2;
+  text-transform: uppercase;
+  border-radius: 0.5em;
+  font: 800 1.35em var(--type);
+  height: 2.5em;
+}
+.choice,
+.partyShare,
+.roomMode {
+  padding: 0 0.85em;
+}
+.choice b,
+.roomMode b,
+.partyShare b {
+  margin-left: 0.25em;
+  color: var(--gold);
+}
+.choice .icon,
+.hint .icon,
+.partyShare .icon {
+  color: var(--ice);
+}
+.choice .i-arrow {
+  font-size: 0.7em;
+}
+.modes {
+  padding: 0.23em;
+  gap: 0.15em;
+}
+.modes button {
+  border-radius: 0.3em;
+  padding: 0 0.98em;
+  height: 100%;
+  color: #c7e5ff;
+  font: var(--display);
+  font-size: 1.16em;
+}
+.modes button[aria-pressed='true'] {
+  background: linear-gradient(165deg, #fff49a, #ffbd26);
+  color: #151e37;
+}
+.modes button:hover,
+.partyShare button:hover {
+  color: white;
+  background-color: #3965a6;
+}
+.modes button:hover[aria-pressed='true'] {
+  color: #151e37;
+}
+.partyShare {
+  position: relative;
+}
+.partyShare input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  pointer-events: none;
+}
+.partyShare button {
+  text-transform: uppercase;
+}
+.select button.choice:hover,
+.seat:is(button):hover {
+  border-color: var(--gold);
+}
+.draft {
+  display: grid;
+  grid-template-columns: 62% 36%;
+  gap: 2%;
+}
+.select h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65em;
+  font-size: 1.98em;
+  text-shadow: 0 0.08em #172f60;
+  margin: 0 0 0.37em;
+}
+.select h2 small {
+  color: #bee2ff;
+  font:
+    600 0.58em 'Barlow',
+    sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+  text-shadow: 0 1px #051331;
+}
+.cards,
+.venues,
+.slots {
+  display: grid;
+  gap: 0.65em;
+}
+.venues,
+.cards {
+  height: 22.4em;
+}
+.cards {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: 1fr 1fr;
+}
+.card {
+  --owner: #5275a7;
+  position: relative;
+  background: #091631;
+  border-radius: 0.65em;
+  box-shadow: 0 0.3em 0.45em #030a22aa;
+}
+.fighter {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+.card:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--owner);
+  pointer-events: none;
+  border-radius: inherit;
+}
+.card.selected:after {
+  border-width: max(2px, 0.18em);
+  box-shadow: 0 0 0.85em color-mix(in srgb, var(--owner) 45%, transparent);
+}
+.fighter .portrait {
+  position: absolute;
+  left: 0;
+  top: 0;
+  mask-image: linear-gradient(black 72%, transparent 100%);
+  transition: transform 0.18s;
+}
+.select .fighter:enabled:hover .portrait {
+  transform: scale(1.09);
+}
+.card:hover:after {
+  border-color: white;
+}
+.badge,
+.modelButton {
+  position: absolute;
+  top: 0.35em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.badge {
+  background: var(--owner);
+  color: #051122;
+  left: 0.3em;
+  font: 800 1.03em var(--type);
+  padding: 0.08em 0.36em;
+  border-radius: 0.26em;
+  box-shadow: 0 0.14em 0.25em #0009;
+}
+.modelButton {
+  right: 0.35em;
+  border-radius: 50%;
+  width: 1.84em;
+  height: 1.84em;
+  background: #061530ce;
+  border: 1px solid #d3ecffba;
+}
+.modelButton .icon {
+  font-size: 1.18em;
+}
+.modelButton:is(:hover, .nav) {
+  background: var(--gold);
+  color: #0b1c39;
+}
+.heroName {
+  position: absolute;
+  bottom: 0.4em;
+  left: 0;
+  width: 100%;
+  min-height: 1.95em;
+  padding: 0 0.18em;
+  display: grid;
+  align-content: center;
+  text-transform: uppercase;
+  font: var(--display);
+  font-size: 1.4em;
+  text-shadow:
+    0 0.09em 0.12em #020614,
+    0 0 0.3em #020614;
+}
+.heroName.long {
+  font-size: 1.25em;
+}
+.twoPicks .heroName {
+  bottom: 1.62em;
+}
+.twoPicks .heroName.long {
+  bottom: 1.79em;
+}
+.pick {
+  position: absolute;
+  height: 1.83em;
+  bottom: 0.04em;
+  width: 50%;
+  font: 800 1.18em var(--type);
+  color: var(--player);
+  background: #162c53;
+  display: flex;
+  justify-content: center;
+  gap: 0.1em;
+  align-items: center;
+}
+.pick.p1 {
+  left: 0;
+  border-bottom-left-radius: 0.56em;
+}
+.pick.p2 {
+  right: 0;
+  border-bottom-right-radius: 0.56em;
+  background: #211e46;
+}
+.fighter[aria-pressed='true'] .pick,
+.pick[aria-pressed='true'] {
+  background: var(--player);
+  color: #06132e;
+}
+.fighter:hover .pick,
+.pick:hover {
+  filter: brightness(1.4);
+}
+.venues {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(7, 1fr);
+  gap: 0.49em;
+}
+.venue {
+  display: flex;
+  align-items: center;
+  gap: 0.54em;
+  padding: 0 0.43em;
+  border-radius: 0.4em;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--land) 24%, #0a1635), #0b1b3aee);
+  border: 1px solid color-mix(in srgb, var(--land) 48%, #132952);
+  font: 800 1.28em var(--type);
+  text-align: left;
+  letter-spacing: 0.01em;
+}
+.venue svg {
+  width: 2.05em;
+  flex-shrink: 0;
+  color: var(--land);
+}
+.lobby button:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+.lobby .venue:disabled[aria-pressed='true'] {
+  opacity: 1;
+}
+.venue:enabled:hover {
+  border-color: white;
+  background-color: #285996;
+  filter: brightness(1.35);
+}
+.venue[aria-pressed='true'] {
+  color: #142040;
+  background: linear-gradient(165deg, #fff38b, #ffbd28);
+  border-color: #fff299;
+  box-shadow: 0 0 0.85em #ffbf2a50;
+}
+.venue[aria-pressed='true'] svg {
+  color: #142040;
+}
+.slots {
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+}
+.seat {
+  position: relative;
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 0.8em;
+  border: 1px solid color-mix(in srgb, var(--owner) 57%, #0c1833);
+  border-left: max(2px, 0.29em) solid var(--owner);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--owner) 24%, #102247), #081630ee);
+  border-radius: 0.5em;
+  overflow: hidden;
+  min-height: 5.25em;
+  padding: 0.32em 0.42em;
+}
+.seat .portrait {
+  width: 4.6em;
+  border-radius: 0.3em;
+}
+.seat strong,
+.seat b,
+.seat small {
+  display: block;
+  font: 800 1.05em/1.1 var(--type);
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.seat > div {
+  min-width: 0;
+}
+.seat strong {
+  color: var(--owner);
+  letter-spacing: 0.07em;
+}
+.seat b {
+  font: var(--display);
+  font-size: 1.64em;
+  margin: 0.09em 0;
+}
+.seat small {
+  color: #d3ecff;
+  font:
+    600 1.03em 'Barlow',
+    sans-serif;
+  text-transform: none;
+}
+.seat[aria-pressed='true'] {
+  outline: max(2px, 0.17em) solid var(--gold);
+  outline-offset: 0.07em;
+}
+.seats-8 .seat {
+  gap: 0.3em;
+  justify-content: center;
+}
+.seats-8 .seat .portrait {
+  display: none;
+}
+.seats-8 .seat b {
+  font-size: 1.33em;
+}
+.seats-8 .seat > div {
+  text-align: center;
+}
+.seats-8 .seat strong {
+  letter-spacing: 0.03em;
+}
+.seats-8 .seat small {
+  font: 800 1.05em var(--type);
+}
+.select .banner.gold {
+  font-size: 2.1em;
+  width: 12.2em;
+  min-height: 2em;
+}
+.select .hint {
+  margin-top: 0.67em;
+  font-size: 1.13em;
+  justify-content: center;
+  color: #c2dcff;
+}
+.hint button {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  color: var(--ice);
+  padding-left: 0.75em;
+  border-left: 1px solid #748eb8;
+}
+.hint button:hover {
+  color: white;
+}
+.hint .icon {
+  font-size: 1.4em;
+}
+
+@media (max-aspect-ratio: 1.42/1) and (orientation: landscape) {
+  .select {
+    gap: 1.75em;
+  }
+  .select h1 {
+    font-size: 4.35em;
+  }
+  .select h2 {
+    font-size: 2.4em;
+  }
+  .modes,
+  .choice,
+  .roomMode,
+  .partyShare {
+    font-size: 1.47em;
+  }
+  .cards,
+  .venues {
+    height: 26em;
+  }
+  .fighter .portrait {
+    transform: scale(1.12);
+    transform-origin: top center;
+  }
+  .heroName {
+    font-size: 1.58em;
+  }
+  .heroName.long {
+    font-size: 1.36em;
+  }
+  .twoPicks .heroName.long {
+    bottom: 2.11em;
+  }
+  .pick {
+    font-size: 1.46em;
+  }
+  .venue {
+    font-size: 1.4em;
+    line-height: 1;
+  }
+  .select .hint {
+    font-size: 1.48em;
+  }
+  .select .banner.gold {
+    font-size: 2.8em;
+  }
+}
+@media (orientation: portrait) {
+  .select {
+    --s: 1.8vw;
+    width: 52em;
+    padding: 7em 0 2em;
+    gap: 1.6em;
+  }
+  .select header > span {
+    font-size: 1.55em;
+  }
+  .select h1 {
+    font-size: 4.2em;
+  }
+  [data-view='select'] :is(.tools, .back),
+  [data-view='lobby'] .back {
+    position: absolute;
+  }
+  .matchBar {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.8em;
+  }
+  .modes,
+  .choice,
+  .roomMode,
+  .partyShare {
+    font-size: 1.86em;
+  }
+  .modes {
+    width: 100%;
+    justify-content: space-around;
+  }
+  .modes button {
+    padding: 0 0.76em;
+  }
+  .options {
+    gap: 1em;
+  }
+  .choice {
+    padding: 0 0.6em;
+  }
+  .draft {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5em;
+  }
+  .select h2 {
+    font-size: 2.8em;
+  }
+  .cards {
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(3, 14em);
+    height: auto;
+  }
+  .venues {
+    height: 34em;
+    gap: 0.65em;
+  }
+  .venue {
+    font-size: 1.94em;
+  }
+  .heroName {
+    font-size: 1.82em;
+  }
+  .heroName.long {
+    font-size: 1.58em;
+  }
+  .pick {
+    font-size: 1.75em;
+  }
+  .twoPicks .heroName.long {
+    bottom: 2.15em;
+  }
+  .modelButton {
+    font-size: 1.5em;
+  }
+  .badge {
+    font-size: 1.4em;
+  }
+  .seats-4 .slots,
+  .seats-8 .slots {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .seat {
+    font-size: 1.41em;
+    padding: 0.45em 0.2em;
+    justify-content: center;
+  }
+  .seat b,
+  .seats-8 .seat b {
+    font-size: 1.2em;
+  }
+  .seat .portrait {
+    display: none;
+  }
+  .seat > div {
+    text-align: center;
+  }
+  .seat small {
+    font: 800 1.05em var(--type);
+  }
+  .select .banner.gold {
+    font-size: 3.5em;
+  }
+  .select .hint {
+    font-size: 1.56em;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .select {
+    --s: min(1vw, 1.94dvh);
+    gap: 0.78em;
+    padding: 0.8em 0;
+  }
+  .select header > span {
+    display: none;
+  }
+  .select h1 {
+    font-size: 3em;
+  }
+  .select .hint {
+    font-size: 1.4em;
+    margin-top: 0.4em;
+  }
+  .venue {
+    font-size: 1.4em;
+    line-height: 1;
+  }
+  .select h2 small {
+    font-size: 0.68em;
+  }
+  .modes,
+  .choice,
+  .roomMode,
+  .partyShare {
+    font-size: 1.48em;
+  }
+  .pick {
+    font-size: 1.38em;
+  }
+  .twoPicks .heroName.long {
+    bottom: 2.1em;
+  }
+  .modelButton {
+    font-size: 1.22em;
+  }
+  .badge {
+    font-size: 1.24em;
+  }
+}
+
+/* Narrow touch screens keep editable slots next to the roster. */
+@media (orientation: portrait) {
+  .draft {
+    display: contents;
+  }
+  .maps {
+    order: 1;
+  }
+  .select footer {
+    order: 2;
+  }
+  .select h2 small {
+    font-size: 0.52em;
+  }
+  .select .slots .seat {
+    padding: 0.4em 0.12em;
+  }
+  .seats-4 .seat b {
+    font-size: 1.12em;
+  }
+  .seat small {
+    white-space: normal;
+  }
+  .select .hint {
+    row-gap: 0.7em;
+  }
+  .maps .venue {
+    line-height: 1.1;
+  }
+}
+@media (orientation: portrait) and (min-aspect-ratio: 3/5) {
+  .select {
+    --s: 1.34vw;
+    width: 70em;
+    padding: 6.8em 0 1.5em;
+    gap: 1.15em;
+  }
+  .select h1 {
+    font-size: 3.6em;
+  }
+  .select h2 {
+    font-size: 2.25em;
+  }
+  .select h2 small {
+    font-size: 0.68em;
+  }
+  .modes {
+    width: auto;
+  }
+  .modes,
+  .choice,
+  .roomMode,
+  .partyShare {
+    font-size: 1.47em;
+  }
+  .modes button {
+    padding: 0 0.6em;
+  }
+  .cards {
+    grid-template-columns: repeat(7, 1fr);
+    grid-template-rows: repeat(2, 13.2em);
+  }
+  .heroName {
+    font-size: 1.6em;
+  }
+  .heroName.long {
+    font-size: 1.48em;
+  }
+  .pick {
+    font-size: 1.57em;
+  }
+  .venues {
+    height: 27em;
+  }
+  .venue {
+    font-size: 1.73em;
+  }
+  .seat {
+    font-size: 1.22em;
+  }
+  .modelButton,
+  .badge {
+    font-size: 1.2em;
+  }
+  .select .banner.gold {
+    font-size: 2.7em;
+  }
+}

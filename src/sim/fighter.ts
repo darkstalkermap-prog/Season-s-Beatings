@@ -52,7 +52,12 @@ export class Brawler implements Fighter {
 
   doubleJump = true
   recovery = true
-  held = false
+  private extraJump = false
+  private peaceful = 0
+  heldBy = -1
+  hitMask = 0
+  hitStop = 0
+  throwTarget = -1
   throwFrame = 0
   connected = false
   spawnDamage = 0
@@ -70,12 +75,21 @@ export class Brawler implements Fighter {
   private down = false
   private jumping = false
 
-  constructor(id: FighterId, index: number, stocks: number, layout: Stage = STAGE) {
+  constructor(
+    id: FighterId,
+    index: number,
+    stocks: number,
+    layout: Stage = STAGE,
+    private readonly spawnSlot = index,
+  ) {
     this.layout = layout
     this.id = id
     this.index = index
-    this.facing = index === 0 ? 1 : -1
-    this.x = -4.4 * this.facing
+    this.facing = spawnSlot % 2 ? -1 : 1
+    const lane = Math.floor(spawnSlot / 2)
+    const spawn = layout.edge === STAGE.edge ? 4.4 : 3.1 + lane * 6.2
+    this.x = -spawn * this.facing
+    this.extraJump = FIGHTERS[id].passive === 'wingbeat'
     this.stocks = stocks
   }
 
@@ -108,8 +122,14 @@ export class Brawler implements Fighter {
     this.action = action
     this.frame = 0
     this.duration = duration
+    this.hitMask = 0
+    this.throwTarget = -1
     this.connected = false
     this.throwFrame = 0
+  }
+
+  get held() {
+    return this.heldBy !== -1
   }
 
   get evading() {
@@ -173,7 +193,7 @@ export class Brawler implements Fighter {
     if (b.ultimate && this.energy === 100) return this.attack('ultimate', emit)
     if (b.dodge && !this.dodgeWait && (this.grounded || this.airDodge)) {
       b.dodge = 0
-      this.dodgeWait = DODGE.cooldown
+      this.dodgeWait = FIGHTERS[this.id].passive === 'borrowed' ? 28 : DODGE.cooldown
       if (!this.grounded) this.airDodge = false
       this.vx = this.facing * 13.5
       this.vy = 0
@@ -183,7 +203,10 @@ export class Brawler implements Fighter {
     }
     if (b.special && (this.jumping || b.jump) && this.recovery) return this.attack('recovery', emit)
     if (b.jump && (this.grounded || this.coyote || this.doubleJump)) {
-      if (!this.grounded && !this.coyote) this.doubleJump = false
+      if (!this.grounded && !this.coyote) {
+        if (this.extraJump) this.extraJump = false
+        else this.doubleJump = false
+      }
       this.launch(FIGHTERS[this.id].jump)
       emit('jump', this.index)
     } else if (b.down && this.grounded && this.y > 0) {
@@ -224,9 +247,11 @@ export class Brawler implements Fighter {
     this.frame++
     if (this.duration && this.frame >= this.duration) {
       if (this.action === 'ko') {
-        this.x = this.index === 0 ? -1.4 : 1.4
+        this.facing = this.spawnSlot % 2 ? -1 : 1
+        this.x = -this.facing * (1.4 + Math.floor(this.spawnSlot / 2) * 3.4)
         this.y = 4.5
-        this.facing = this.index === 0 ? 1 : -1
+        this.peaceful = 0
+        this.extraJump = FIGHTERS[this.id].passive === 'wingbeat'
         this.terror = this.terrorTime = this.fortune = 0
         this.momentum = this.slow = this.chill = this.frostImmune = 0
         this.damage = this.spawnDamage
@@ -243,6 +268,13 @@ export class Brawler implements Fighter {
     if (!this.duration) this.chooseAction(this.steer, emit)
     for (const key of BUTTONS) if (this.buffer[key]) this.buffer[key]--
     if (this.action !== 'ko') this.moveBody(emit)
+    if (FIGHTERS[this.id].passive === 'regrowth') {
+      if (this.move || this.action === 'hurt' || this.action === 'ko') this.peaceful = 0
+      else if (++this.peaceful >= HZ) {
+        this.damage = Math.max(0, this.damage - 1)
+        this.peaceful = 0
+      }
+    }
   }
 
   private moveBody(emit: Emit) {
@@ -287,6 +319,7 @@ export class Brawler implements Fighter {
     }
     if (sliding || rushing || this.action === 'ultimate') this.vy = 0
     else this.vy = Math.max(this.vy - GRAVITY / HZ, -MAX_FALL)
+    if (stats.passive === 'glide' && this.jumping && this.action === 'fall') this.vy = Math.max(-4, this.vy)
     const nextY = this.y + this.vy / HZ
     const skipPlatforms = this.drop > 0 || (this.down && !this.grounded && this.action !== 'hurt')
     const land = landingY(this.x, this.y, nextY, skipPlatforms, this.layout)
@@ -305,6 +338,7 @@ export class Brawler implements Fighter {
       this.vy = 0
       this.grounded = true
       this.doubleJump = this.recovery = this.airDodge = true
+      this.extraJump = stats.passive === 'wingbeat'
       if (this.action === 'jump' || this.action === 'fall') this.enter('idle')
     } else {
       if (this.grounded) this.coyote = 5
